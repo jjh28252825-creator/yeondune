@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# 환경변수 / 비밀키
+.env
+*.key
+
+# 로컬 데이터(SQLite)
+backend/data/
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# OS / 에디터
+.DS_Store
+.idea/
+.vscode/

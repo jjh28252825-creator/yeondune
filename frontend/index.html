@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1E1E1E">
+  <meta name="description" content="연두네 AI 회사 오피스 — 채팅 · 조직도 · 공유 지식 · 전자결재">
+  <title>연두네 AI 오피스</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%231E1E1E'/><circle cx='50' cy='50' r='30' fill='%238BC34A'/><circle cx='50' cy='50' r='12' fill='%231E1E1E'/></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- ══════════════ 1. 로그인 화면 (대표님 전용) ══════════════ -->
+  <section id="login-screen" class="login-screen">
+    <div class="login-glow"></div>
+    <div class="login-card">
+      <div class="login-logo">
+        <span class="logo-mark">🌿</span>
+        <div>
+          <h1 class="logo-title">연두네</h1>
+          <p class="logo-sub">AI 회사 오피스</p>
+        </div>
+      </div>
+      <p class="login-desc">
+        블로그 · 쇼핑 커넥트 · 커머스<br>
+        대표님만 아는 비밀번호로 입장하는 우리 회사 전용 공간입니다.
+      </p>
+
+      <form id="login-form" autocomplete="off" novalidate>
+        <div class="field">
+          <label for="login-server">중계 서버 주소</label>
+          <input id="login-server" name="server" type="url" inputmode="url" placeholder="https://yeondune-relay.onrender.com" spellcheck="false" required>
+        </div>
+        <div class="field">
+          <label for="login-password">대표님 비밀번호 / 접속키</label>
+          <input id="login-password" name="password" type="password" placeholder="비밀번호 입력" required>
+        </div>
+        <p id="login-error" class="form-error hidden" role="alert"></p>
+        <button id="login-submit" type="submit" class="primary-btn login-btn">연두네 오피스 입장</button>
+      </form>
+
+      <p class="login-note">🔒 Google OAuth 가 아닌, 대표님 전용 비밀번호 방식으로 보호됩니다.</p>
+    </div>
+  </section>
+
+  <!-- ══════════════ 2. 앱 화면 ══════════════ -->
+  <div id="app-screen" class="app-screen hidden">
+
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-mark">🌿</span>
+        <div class="brand-text">
+          <strong>연두네</strong>
+          <small id="topbar-sub">AI 회사 오피스</small>
+        </div>
+      </div>
+
+      <nav class="topnav" id="topnav" aria-label="주요 메뉴">
+        <button class="nav-btn active" data-tab="chat">💬 채팅</button>
+        <button class="nav-btn" data-tab="org">🏢 조직도</button>
+        <button class="nav-btn" data-tab="knowledge">📚 공유 지식</button>
+        <button class="nav-btn" data-tab="approvals">📝 전자결재 <span id="approval-badge" class="nav-badge hidden">0</span></button>
+      </nav>
+
+      <div class="topbar-user">
+        <span class="user-chip" id="user-chip">👔 정호 대표</span>
+        <button id="logout-btn" class="ghost-btn">로그아웃</button>
+      </div>
+    </header>
+
+    <main class="main-area">
+
+      <!-- ── 탭 1: 채팅방 & 채팅창 ── -->
+      <section id="tab-chat" class="tab-panel active">
+        <aside class="room-sidebar">
+          <div class="sidebar-head">
+            <h2>채팅방</h2>
+            <button id="new-room-btn" class="primary-btn small">＋ 새 방</button>
+          </div>
+          <div class="filter-chips" id="room-filters">
+            <button class="chip active" data-filter="all">전체</button>
+            <button class="chip" data-filter="feed">피드</button>
+            <button class="chip" data-filter="dept">부서</button>
+            <button class="chip" data-filter="dm">1:1</button>
+            <button class="chip" data-filter="meeting">회의실</button>
+          </div>
+          <div id="room-list" class="room-list"></div>
+        </aside>
+
+        <section class="chat-pane">
+          <div id="chat-empty" class="chat-empty">
+            <div class="chat-empty-icon">💬</div>
+            <h3>연두네 채팅방</h3>
+            <p>왼쪽에서 채팅방을 선택하거나<br>새 회의실을 만들어 대화를 시작하세요.</p>
+          </div>
+
+          <div id="chat-active" class="chat-active hidden">
+            <div class="chat-head">
+              <button id="chat-back-btn" class="icon-btn mobile-only" aria-label="채팅방 목록으로">←</button>
+              <div class="chat-head-avatar" id="chat-head-avatar">💬</div>
+              <div class="chat-head-info">
+                <div class="chat-head-title">
+                  <h2 id="chat-room-name"></h2>
+                  <span id="chat-room-type" class="type-badge"></span>
+                  <span id="chat-room-closed" class="type-badge closed hidden">종료됨</span>
+                </div>
+                <p id="chat-room-topic"></p>
+              </div>
+              <div id="chat-room-members" class="member-chips"></div>
+            </div>
+
+            <div id="message-list" class="message-list" aria-live="polite"></div>
+
+            <div class="composer">
+              <div id="mention-chips" class="mention-chips"></div>
+              <div class="composer-row">
+                <textarea id="message-input" rows="1" placeholder="메시지를 입력하세요…" aria-label="메시지 입력"></textarea>
+                <button id="send-btn" class="primary-btn send-btn">전송</button>
+              </div>
+              <p id="composer-hint" class="composer-hint"></p>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ── 탭 2: 조직도 ── -->
+      <section id="tab-org" class="tab-panel">
+        <div class="panel-head">
+          <div>
+            <h1>🏢 조직도</h1>
+            <p class="panel-sub" id="org-sub"></p>
+          </div>
+          <button id="add-employee-btn" class="primary-btn">＋ 직원 추가</button>
+        </div>
+        <div id="org-content" class="org-content scroll-area"></div>
+      </section>
+
+      <!-- ── 탭 3: 공유 지식 ── -->
+      <section id="tab-knowledge" class="tab-panel">
+        <div class="split-panel">
+          <aside class="list-pane">
+            <div class="panel-head compact">
+              <h1>📚 공유 지식</h1>
+              <button id="new-knowledge-btn" class="primary-btn small">＋ 새 지식</button>
+            </div>
+            <input id="knowledge-search" class="search-input" type="search" placeholder="제목 · 내용 검색">
+            <div id="knowledge-categories" class="filter-chips"></div>
+            <div id="knowledge-list" class="item-list"></div>
+          </aside>
+          <section id="knowledge-viewer" class="detail-pane"></section>
+        </div>
+      </section>
+
+      <!-- ── 탭 4: 전자결재함 ── -->
+      <section id="tab-approvals" class="tab-panel">
+        <div class="split-panel">
+          <aside class="list-pane">
+            <div class="panel-head compact">
+              <h1>📝 전자결재함</h1>
+              <button id="new-approval-btn" class="primary-btn small">＋ 새 기안</button>
+            </div>
+            <div id="approval-filters" class="filter-chips"></div>
+            <div id="approval-list" class="item-list"></div>
+          </aside>
+          <section id="approval-detail" class="detail-pane"></section>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 모바일 하단 네비게이션 -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="하단 메뉴">
+      <button class="bnav-btn active" data-tab="chat"><span>💬</span>채팅</button>
+      <button class="bnav-btn" data-tab="org"><span>🏢</span>조직도</button>
+      <button class="bnav-btn" data-tab="knowledge"><span>📚</span>지식</button>
+      <button class="bnav-btn" data-tab="approvals"><span>📝</span>결재<span id="approval-badge-mobile" class="nav-badge hidden">0</span></button>
+    </nav>
+  </div>
+
+  <!-- 공용 모달 -->
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
