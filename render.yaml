@@ -1,0 +1,36 @@
+# Render Blueprint — 연두네 중계 서버(FastAPI)
+# Render 대시보드 → New → Blueprint → 이 저장소 선택 → apply
+services:
+  - type: web
+    name: yeondune-relay
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: CEO_PASSWORD
+        sync: false # Render 대시보드에서 직접 입력 (대표님만 아는 비밀번호)
+      - key: API_KEY
+        generateValue: true # 직원 AI 용 API 키 자동 생성 → 대시보드에서 확인해 직원에게 전달
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        value: "*" # GitHub Pages 주소로 좁히려면 예: https://<계정>.github.io
+      - key: SESSION_TTL_HOURS
+        value: "168"
+      - key: MAX_EMPLOYEES
+        value: "20"
+      - key: DATA_DIR
+        value: data # 영구 디스크를 붙이면 예: /var/data (아래 주석 참고)
+    # ── SQLite 영속 저장(유료 디스크)을 원하면 아래 주석을 해제하세요 ──
+    # free 플랜은 재배포/재시작 시 로컬 디스크가 초기화되므로,
+    # 데이터를 오래 보관하려면 Persistent Disk(유료)를 붙이고 DATA_DIR=/var/data 로 지정합니다.
+    # disk:
+    #   name: yeondune-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
