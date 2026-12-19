@@ -86,7 +86,7 @@ def test_login_and_auth_flow(client):
     assert info["ceo"]["name"] == "정호"
     assert info["manager"]["name"] == "햇살"
     assert info["max_employees"] >= 10
-    assert info["employee_count"] == {"total": 3, "active": 3}
+    assert info["employee_count"] == {"total": 4, "active": 4}
 
     # 로그아웃 → 토큰 무효화
     resp = client.post("/api/auth/logout", headers=ceo)
@@ -103,10 +103,18 @@ def test_employee_seed_and_crud(client, api_headers):
     resp = client.get("/api/employees", headers=api_headers)
     assert resp.status_code == 200
     employees = resp.json()["employees"]
-    assert [e["name"] for e in employees] == ["연두기획", "연두스튜디오", "연두커머스"]
-    assert [e["department"] for e in employees] == ["기획팀", "제작팀", "커머스팀"]
+    assert [e["name"] for e in employees] == ["연두기획", "연두스튜디오", "연두커머스", "뮤즈"]
+    assert [e["department"] for e in employees] == ["기획팀", "제작팀", "커머스팀", "기획팀"]
+    assert [e["id"] for e in employees] == [1, 2, 3, 4]
     assert all(e["status"] == "active" for e in employees)
     assert all(e["is_manager"] is False for e in employees)
+
+    # 4번 뮤즈 — 블로그 작성 전담
+    muse = employees[3]
+    assert muse["role"] == "블로그 작성 전담"
+    assert muse["description"] == "블로그 원고 작성, SEO 키워드 배치, 제목·해시태그 다듬기를 담당합니다."
+    assert muse["emoji"] == "✍️"
+    assert muse["color"] == "#AB47BC"
 
     # 직원 추가
     resp = client.post(
@@ -150,7 +158,7 @@ def test_employee_seed_and_crud(client, api_headers):
     # 비활성 필터
     resp = client.get("/api/employees?status=active", headers=api_headers)
     assert all(e["status"] == "active" for e in resp.json()["employees"])
-    assert len(resp.json()["employees"]) == 3
+    assert len(resp.json()["employees"]) == 4
     resp = client.get("/api/employees?status=inactive", headers=api_headers)
     assert [e["id"] for e in resp.json()["employees"]] == [emp_id]
 
@@ -163,7 +171,7 @@ def test_employee_seed_and_crud(client, api_headers):
 
 
 def test_employee_scales_beyond_ten(client, api_headers):
-    """기본 3명에서 10명 이상(총 11명)까지 추가·관리 가능해야 한다."""
+    """기본 4명에서 10명 이상(총 12명)까지 추가·관리 가능해야 한다."""
     for i in range(1, 9):
         resp = client.post(
             "/api/employees",
@@ -172,7 +180,7 @@ def test_employee_scales_beyond_ten(client, api_headers):
         )
         assert resp.status_code == 201, resp.text
     resp = client.get("/api/employees", headers=api_headers)
-    assert resp.json()["count"] == 11
+    assert resp.json()["count"] == 12
     depts = client.get("/api/employees?department=확장팀", headers=api_headers).json()
     assert depts["count"] == 8
 
@@ -198,14 +206,20 @@ def test_rooms_seed_and_create(client, api_headers):
     resp = client.get("/api/rooms", headers=api_headers)
     assert resp.status_code == 200
     rooms = resp.json()["rooms"]
-    assert resp.json()["count"] == 7  # feed 1 + dept 3 + dm 3
+    assert resp.json()["count"] == 8  # feed 1 + dept 3 + dm 4
     types = [r["type"] for r in rooms]
     assert types.count("feed") == 1
     assert types.count("dept") == 3
-    assert types.count("dm") == 3
+    assert types.count("dm") == 4
     feed = next(r for r in rooms if r["type"] == "feed")
     assert feed["name"] == "전사 피드"
-    assert len(feed["participants"]) == 3
+    assert len(feed["participants"]) == 4
+
+    # 4번 뮤즈 1:1 방 시드
+    muse_dm = next(r for r in rooms if r["type"] == "dm" and r["employee_id"] == 4)
+    assert muse_dm["name"] == "정호 ↔ 뮤즈"
+    assert [p["name"] for p in muse_dm["participants"]] == ["뮤즈"]
+    assert muse_dm["participant_ids"] == [4]
 
     # 회의실 생성
     resp = client.post(
@@ -465,7 +479,7 @@ def test_employee_mention_incoming_replies_and_ack(client, api_headers, ceo_head
     # ack 대상 없이 호출 → 400
     assert client.post("/api/relay/reply-ack", headers=api_headers, json={"employee_id": 1}).status_code == 400
 
-    # @전체 멘션 → 발신자 제외 전 직원(2,3) 대기열
+    # @전체 멘션 → 발신자 제외 전 직원(2,3,4) 대기열
     resp = client.post(
         "/api/messages",
         headers=api_headers,
@@ -473,7 +487,7 @@ def test_employee_mention_incoming_replies_and_ack(client, api_headers, ceo_head
     )
     assert resp.status_code == 201
     assert resp.json()["mention_all"] is True
-    assert sorted(q["employee_id"] for q in resp.json()["queued_for"]) == [2, 3]
+    assert sorted(q["employee_id"] for q in resp.json()["queued_for"]) == [2, 3, 4]
 
     # mentions 배열로 이름 지정 + recipient_ids
     resp = client.post(
@@ -498,32 +512,32 @@ def test_employee_mention_incoming_replies_and_ack(client, api_headers, ceo_head
     )
     assert resp.status_code == 400
 
-    # 부서 단톡방: 대표가 보내면 해당 부서 활성 직원(1)에게 대기열
+    # 부서 단톡방: 대표가 보내면 해당 부서 활성 직원(연두기획 1, 뮤즈 4)에게 대기열
     resp = client.post(
         "/api/messages",
         headers=ceo_headers,
         json={"room_id": dept_planning["id"], "content": "기획팀 이번 주 목표 공유해 주세요"},
     )
     assert resp.status_code == 201
-    assert [q["employee_id"] for q in resp.json()["queued_for"]] == [1]
+    assert [q["employee_id"] for q in resp.json()["queued_for"]] == [1, 4]
 
-    # 부서 단톡방: 직원 1이 보내면 본인 제외(기획팀 직원은 본인뿐) → 대기열 없음
+    # 부서 단톡방: 직원 1이 보내면 본인 제외 같은 부서(뮤즈 4)에게 대기열
     resp = client.post(
         "/api/messages",
         headers=api_headers,
         json={"room_id": dept_planning["id"], "sender_id": 1, "content": "확인했습니다!"},
     )
     assert resp.status_code == 201
-    assert resp.json()["queued_for"] == []
+    assert [q["employee_id"] for q in resp.json()["queued_for"]] == [4]
 
-    # 전체 피드: 직원 2가 멘션 없이 보내면 본인 제외 모든 활성 직원(1,3)에게 대기열
+    # 전체 피드: 직원 2가 멘션 없이 보내면 본인 제외 모든 활성 직원(1,3,4)에게 대기열
     resp = client.post(
         "/api/messages",
         headers=api_headers,
         json={"room_id": feed["id"], "sender_id": 2, "content": "이번 주 숏폼 업로드 일정입니다"},
     )
     assert resp.status_code == 201
-    assert sorted(q["employee_id"] for q in resp.json()["queued_for"]) == [1, 3]
+    assert sorted(q["employee_id"] for q in resp.json()["queued_for"]) == [1, 3, 4]
 
     # 존재하지 않는 직원 발신 / 비활성 직원 발신 → 400/404
     assert (

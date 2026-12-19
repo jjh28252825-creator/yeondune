@@ -782,7 +782,7 @@ def list_messages(
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM (SELECT * FROM messages WHERE room_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id ASC",
+                "SELECT * FROM (SELECT * FROM messages WHERE room_id = ? ORDER BY id DESC LIMIT ?) AS recent ORDER BY id ASC",
                 (room_id, limit),
             ).fetchall()
         messages = [_message_public(conn, r) for r in rows]

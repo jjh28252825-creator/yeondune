@@ -81,6 +81,29 @@ def db_path() -> Path:
     return data_dir() / "yeondune.db"
 
 
+def database_url() -> str | None:
+    """PostgreSQL 접속 URL (DATABASE_URL).
+
+    - `postgres://` 로 시작하면 psycopg 가 인식하는 `postgresql://` 로 정규화한다.
+    - `postgresql://` 가 아니거나 비어 있으면 None → 기존 로컬 SQLite 사용.
+    - `?sslmode=require` 등 쿼리 옵션(SSL 설정)은 그대로 유지한다. (Neon 등 관리형 PG)
+    """
+    raw = _env("DATABASE_URL")
+    if not raw:
+        return None
+    value = raw.strip()
+    if value.lower().startswith("postgres://"):
+        value = "postgresql://" + value[len("postgres://") :]
+    if not value.lower().startswith("postgresql://"):
+        return None
+    return value
+
+
+def db_backend() -> str:
+    """현재 사용할 DB 백엔드: 'postgresql' 또는 'sqlite'."""
+    return "postgresql" if database_url() else "sqlite"
+
+
 def secret_key() -> str:
     """세션 토큰 서명 키. SECRET_KEY 환경변수가 없으면 DATA_DIR/secret.key 에 1회 생성해 저장."""
     env_key = _env("SECRET_KEY")

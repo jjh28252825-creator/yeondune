@@ -27,9 +27,13 @@ services:
         value: "20"
       - key: DATA_DIR
         value: data # 영구 디스크를 붙이면 예: /var/data (아래 주석 참고)
-    # ── SQLite 영속 저장(유료 디스크)을 원하면 아래 주석을 해제하세요 ──
+      - key: DATABASE_URL
+        sync: false # Neon 등 PostgreSQL URL (postgresql://...?sslmode=require). 비워 두면 기존 SQLite 로 동작
+    # ── 영구 저장 ──
+    # Render 대시보드 → Environment 에 DATABASE_URL 을 넣으면 PostgreSQL(Neon 등)에 영구 저장합니다.
+    # DATABASE_URL 이 없으면 아래 DATA_DIR 의 로컬 SQLite 를 사용합니다.
     # free 플랜은 재배포/재시작 시 로컬 디스크가 초기화되므로,
-    # 데이터를 오래 보관하려면 Persistent Disk(유료)를 붙이고 DATA_DIR=/var/data 로 지정합니다.
+    # SQLite 로 오래 보관하려면 Persistent Disk(유료)를 붙이고 DATA_DIR=/var/data 로 지정합니다.
     # disk:
     #   name: yeondune-data
     #   mountPath: /var/data

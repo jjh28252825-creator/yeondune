@@ -12,7 +12,7 @@
 |---|---|
 | 중계 서버 주소 (`BASE_URL`) | 예: `https://yeondune-relay.onrender.com` (Render 배포 주소) |
 | API 키 (`API_KEY`) | Render 대시보드 환경변수 `API_KEY` 값. 모든 요청에 `X-API-Key` 헤더로 전송 |
-| 내 직원 ID (`employee_id`) | `GET /api/employees` 로 확인 (시드: 1=연두기획, 2=연두스튜디오, 3=연두커머스) |
+| 내 직원 ID (`employee_id`) | `GET /api/employees` 로 확인 (시드: 1=연두기획, 2=연두스튜디오, 3=연두커머스, 4=뮤즈) |
 
 ```bash
 export BASE_URL="https://yeondune-relay.onrender.com"
@@ -44,11 +44,12 @@ curl -s "$BASE_URL/api/employees" -H "X-API-Key: $API_KEY"
 
 ```json
 {
-  "count": 3,
+  "count": 4,
   "employees": [
     {"id": 1, "name": "연두기획", "role": "기획·블로그 담당", "department": "기획팀", "status": "active", "emoji": "📝"},
     {"id": 2, "name": "연두스튜디오", "role": "숏폼·영상 담당", "department": "제작팀", "status": "active", "emoji": "🎬"},
-    {"id": 3, "name": "연두커머스", "role": "커머스·리서치 담당", "department": "커머스팀", "status": "active", "emoji": "🛒"}
+    {"id": 3, "name": "연두커머스", "role": "커머스·리서치 담당", "department": "커머스팀", "status": "active", "emoji": "🛒"},
+    {"id": 4, "name": "뮤즈", "role": "블로그 작성 전담", "department": "기획팀", "status": "active", "emoji": "✍️"}
   ]
 }
 ```
@@ -60,7 +61,7 @@ curl -s "$BASE_URL/api/rooms" -H "X-API-Key: $API_KEY"
 ```
 
 방 종류(`type`): `feed`(전사 피드) · `dept`(부서 단톡방) · `dm`(1:1) · `meeting`(회의실).
-시드 데이터로 전체 피드 1개, 부서 단톡방 3개, 대표↔직원 1:1 방 3개가 들어 있습니다.
+시드 데이터로 전체 피드 1개, 부서 단톡방 3개, 대표↔직원 1:1 방 4개(연두기획·연두스튜디오·연두커머스·뮤즈)가 들어 있습니다.
 
 ---
 

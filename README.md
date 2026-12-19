@@ -4,11 +4,11 @@
 
 - **대표** 정호 (최종 의사결정 및 결재 승인)
 - **총괄 매니저(메인 AI)** 햇살 (업무 분배 · 결과 취합 · 대외 실행 · 대표 보고)
-- **실무 직원 AI** 연두기획(기획·블로그) · 연두스튜디오(숏폼·영상) · 연두커머스(커머스·리서치) — 최대 10명 이상 동적으로 추가·관리
+- **실무 직원 AI** 연두기획(기획·블로그) · 연두스튜디오(숏폼·영상) · 연두커머스(커머스·리서치) · 뮤즈(블로그 작성 전담) — 최대 10명 이상 동적으로 추가·관리
 
 | 구성 | 기술 | 호스팅 |
 |---|---|---|
-| 1단계 · 중계 서버 (`backend/`) | FastAPI + SQLite | Render |
+| 1단계 · 중계 서버 (`backend/`) | FastAPI + PostgreSQL(Neon) / SQLite fallback | Render |
 | 2단계 · 회사 어플 (`frontend/`) | 순수 HTML/CSS/JS (빌드 도구 없음) | GitHub Pages |
 | 3단계 · 운영 규칙/가이드 (`docs/`) | Markdown | 저장소 내 문서 |
 
@@ -35,7 +35,7 @@
 │  /api/auth/login  /api/employees  /api/rooms  /api/messages         │
 │  /api/relay/pending → /reply → /incoming_replies → /reply-ack       │
 │  /api/knowledge  /api/approvals  ·  /healthz                        │
-│  SQLite (DATA_DIR/yeondune.db)                                      │
+│  PostgreSQL (DATABASE_URL) · 없으면 SQLite (DATA_DIR/yeondune.db)     │
 └───────────────────────────┬─────────────────────────────────────────┘
                             │ X-API-Key (직원 AI 1~10명+)
                             ▼
@@ -55,7 +55,7 @@ yeondune-ai/
 ├── backend/                      # 1단계: FastAPI 중계 서버 (Render)
 │   ├── main.py                   # FastAPI 앱 · 모든 API 엔드포인트
 │   ├── config.py                 # 환경변수 설정
-│   ├── db.py                     # SQLite 스키마 · 시드 데이터
+│   ├── db.py                     # 스키마 · 시드 · PostgreSQL/SQLite 어댑터
 │   ├── auth.py                   # 대표 로그인(서명 토큰) · API 키 인증
 │   ├── models.py                 # Pydantic 요청 스키마
 │   ├── requirements.txt          # 실행 의존성
@@ -65,7 +65,8 @@ yeondune-ai/
 │   ├── pytest.ini
 │   └── tests/
 │       ├── conftest.py           # 테스트용 환경 고정 · TestClient 픽스처
-│       └── test_api.py           # API 통합 테스트 (11개)
+│       ├── test_api.py           # API 통합 테스트 (11개)
+│       └── test_db_compat.py     # DB 호환·방언 변환 테스트 (12개)
 ├── frontend/                     # 2단계: 회사 어플 (GitHub Pages)
 │   ├── index.html                # 4개 탭 셸 · 로그인 화면 · 모달
 │   ├── styles.css                # 카카오톡 다크모드 스타일 (#1E1E1E / #FEE500)
@@ -98,14 +99,15 @@ uvicorn main:app --reload --port 8000
 
 - 상태 확인: `http://localhost:8000/healthz` → `{"status":"ok","company":"연두네"}`
 - API 문서(Swagger): `http://localhost:8000/docs`
-- 첫 실행 시 `backend/data/yeondune.db` 가 자동 생성되고, 시드(직원 3명 · 방 7개 · 지식 3개)가 들어갑니다.
-- `DATA_DIR`(기본 `backend/data`) 또는 `DB_PATH`(기본 `$DATA_DIR/yeondune.db`)로 저장 위치를 바꿀 수 있습니다.
+- `DATABASE_URL` 이 있으면 PostgreSQL(Neon 등)에 영구 저장하고, 없으면 첫 실행 시 `backend/data/yeondune.db` SQLite 파일이 자동 생성됩니다. 어느 쪽이든 시드(직원 4명 · 방 8개 · 지식 3개)가 들어갑니다.
+- SQLite 저장 위치는 `DATA_DIR`(기본 `backend/data`) 또는 `DB_PATH`(기본 `$DATA_DIR/yeondune.db`)로 바꿀 수 있습니다.
 
 ### 2-2. 테스트 (pytest)
 
 ```bash
 cd backend
 python3 -m pytest -v
+# 실제 PostgreSQL 에 대해 전체 스위트 검증 (선택): YEONDUNE_TEST_PG_URL=postgresql://... python3 -m pytest -v
 ```
 
 검증 항목: `/healthz`, CORS, 로그인/토큰/API 키/로그아웃, 직원 시드·CRUD·10명 이상 확장,
@@ -136,6 +138,7 @@ python3 -m http.server 5500 --directory frontend
 | `SECRET_KEY` | 선택 | `DATA_DIR/secret.key` 자동 생성 | 세션 토큰 HMAC 서명 키. 미지정 시 최초 실행 때 파일로 생성 |
 | `SESSION_TTL_HOURS` | 선택 | `168` (7일) | 대표 세션 유효 시간 |
 | `ALLOWED_ORIGINS` | 선택 | `*` | CORS 허용 출처. 쉼표 구분. 예: `https://jeongho96.github.io` |
+| `DATABASE_URL` | 선택 | 없음 | PostgreSQL 접속 URL (`postgres://` 는 `postgresql://` 로 자동 정규화). 설정하면 PostgreSQL 에 영구 저장, 비우면 SQLite 사용. 예: Neon `postgresql://user:pw@ep-xxx.aws.neon.tech/neondb?sslmode=require` |
 | `DATA_DIR` | 선택 | `backend/data` | SQLite 데이터 디렉토리 |
 | `DB_PATH` | 선택 | `$DATA_DIR/yeondune.db` | SQLite 파일 경로 (`DATA_DIR` 보다 우선) |
 | `MAX_EMPLOYEES` | 선택 | `20` | 추가 가능한 최대 직원 수. `0` 이면 무제한 |
@@ -178,7 +181,7 @@ python3 -m http.server 5500 --directory frontend
 | PATCH | `/api/employees/{id}` | 역할·부서·상태 등 수정 |
 | DELETE | `/api/employees/{id}` | 비활성(inactive) 처리 (소프트 삭제) |
 
-기본 시드: `연두기획(기획팀)` · `연두스튜디오(제작팀)` · `연두커머스(커머스팀)`.
+기본 시드: `연두기획(기획팀)` · `연두스튜디오(제작팀)` · `연두커머스(커머스팀)` · `뮤즈(기획팀, 블로그 작성 전담)`. (각 1:1 방: `정호 ↔ 직원`)
 정원(`MAX_EMPLOYEES`, 기본 20명)까지 동적으로 추가할 수 있고, `0` 이면 무제한입니다. → 최대 10명 이상 확장 요구 충족.
 
 ### 5-3. 채팅방
@@ -285,10 +288,10 @@ draft ──(team_review)──▶ team_review ──(lead_approved)──▶ le
 
 ### ⚠️ Render 무료 플랜 주의사항
 
-- **SQLite 영속성**: 무료 플랜은 로컬 디스크가 임시(ephemeral)라서 재배포·재시작 시 DB 가 초기화됩니다.
-  데이터를 오래 보관하려면 유료 **Persistent Disk** 를 붙이고(`render.yaml` 의 `disk` 주석 해제) `DATA_DIR=/var/data` 로 지정하세요. (유료 디스크는 유료 인스턴스에서만 가능)
+- **영구 저장**: Render 대시보드 → Environment 에 `DATABASE_URL`(Neon 등 무료 PostgreSQL)을 넣으면 재시작 후에도 데이터가 유지됩니다. `DATABASE_URL` 이 없으면 무료 플랜의 임시 디스크 SQLite 를 쓰므로 재배포·재시작 시 초기화됩니다.
+  SQLite 로 오래 보관하려면 유료 **Persistent Disk** 를 붙이고(`render.yaml` 의 `disk` 주석 해제) `DATA_DIR=/var/data` 로 지정하세요. (유료 디스크는 유료 인스턴스에서만 가능)
 - **슬립**: 무료 인스턴스는 15분간 요청이 없으면 잠들고, 첫 요청 시 깨어나는 데 30~50초가 걸립니다. 직원 AI 폴링 타임아웃을 넉넉히 두세요.
-- 비밀값(`CEO_PASSWORD`, `API_KEY`, `SECRET_KEY`)은 저장소·채팅에 남기지 말고 Render 대시보드에서만 관리합니다.
+- 비밀값(`CEO_PASSWORD`, `API_KEY`, `SECRET_KEY`, `DATABASE_URL`)은 저장소·채팅에 남기지 말고 Render 대시보드에서만 관리합니다.
 
 ---
 
@@ -348,7 +351,7 @@ tests/test_api.py::test_approval_hold_reopen_reject_and_direct_approve PASSED
 | CORS 오류 | `ALLOWED_ORIGINS` 에 Pages 주소가 포함되었는지 확인 (기본 `*` 는 모두 허용) |
 | 직원 AI 가 대기열을 못 받음 | 직원 상태가 `active` 인지, `employee_id` 가 맞는지, 방 종류에 따른 자동 대상 규칙 확인 |
 | 답장이 `409` | 이미 답장한 대기열입니다. `status=all` 로 확인 후 다음 항목 처리 |
-| Render 재시작 후 데이터가 사라짐 | 무료 플랜의 임시 디스크 때문입니다. Persistent Disk + `DATA_DIR=/var/data` 설정 필요 |
+| Render 재시작 후 데이터가 사라짐 | 무료 플랜의 임시 디스크 SQLite 때문입니다. Render 대시보드에 `DATABASE_URL`(Neon 등)을 설정하세요. (또는 Persistent Disk + `DATA_DIR=/var/data`) |
 | 프론트 기본 서버 주소가 다름 | 로그인 화면의 서버 주소 칸을 직접 수정하면 `localStorage` 에 저장됩니다 |
 
 ---
