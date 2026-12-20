@@ -21,6 +21,12 @@ os.environ["SESSION_TTL_HOURS"] = "168"
 os.environ["MAX_EMPLOYEES"] = "20"
 os.environ.pop("DATA_DIR", None)
 
+# Gemini 자동 답장은 테스트에서 기본 비활성화한다.
+# (실제 GEMINI_API_KEY 가 환경에 새어 있어도 테스트가 외부 API 를 호출하지 않도록 차단)
+os.environ.pop("GEMINI_API_KEY", None)
+os.environ.pop("GEMINI_MODEL", None)
+os.environ["GEMINI_AUTO_REPLY"] = "false"
+
 # 기본은 SQLite 로 테스트한다. 운영용 DATABASE_URL 이 실수로 새어 들어와
 # 실제 DB 를 초기화하지 않도록 항상 제거하고, PostgreSQL 검증은 전용 변수로만 켠다.
 os.environ.pop("DATABASE_URL", None)

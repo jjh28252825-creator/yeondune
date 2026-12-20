@@ -17,10 +17,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 import config
+import gemini_bot
 from auth import (
     AuthContext,
     check_login_throttle,
@@ -336,6 +337,12 @@ def root():
 @app.get("/healthz")
 def healthz():
     return {"status": "ok", "company": config.COMPANY_NAME}
+
+
+@app.get("/api/bot/status")
+def bot_status(auth: AuthContext = Depends(require_auth)):
+    """Gemini 자동 답장 엔진 상태. 키 값은 절대 포함하지 않는다."""
+    return gemini_bot.get_status()
 
 
 # ---------------------------------------------------------------------------
@@ -656,7 +663,7 @@ def update_room(room_id: int, body: RoomUpdate, auth: AuthContext = Depends(requ
 
 
 @app.post("/api/messages", status_code=status.HTTP_201_CREATED)
-def send_message(body: MessageCreate, auth: AuthContext = Depends(require_auth)):
+def send_message(body: MessageCreate, background_tasks: BackgroundTasks, auth: AuthContext = Depends(require_auth)):
     with db_session() as conn:
         room = _get_room(conn, body.room_id)
         if not room:
@@ -756,6 +763,23 @@ def send_message(body: MessageCreate, auth: AuthContext = Depends(require_auth))
 
         msg_row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
         message = _message_public(conn, msg_row)
+
+    # 대표/총괄 매니저가 보낸 메시지에만 직원 자동 답장을 백그라운드로 예약한다.
+    # (직원 메시지에는 답장하지 않아 무한 루프를 막고, GEMINI_API_KEY 가 없으면 아무 동작도 하지 않는다)
+    if (
+        queued_for
+        and sender_type in ("ceo", "manager")
+        and gemini_bot.is_enabled()
+    ):
+        background_tasks.add_task(
+            gemini_bot.process_message,
+            message_id,
+            body.room_id,
+            queued_for,
+            sorted(mention_ids),
+            mention_all,
+        )
+
     return {
         "message": message,
         "queued_for": queued_for,

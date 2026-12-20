@@ -19,6 +19,8 @@ MANAGER_NAME = "햇살"
 
 DEFAULT_CEO_PASSWORD = "yeondune-ceo"
 DEFAULT_API_KEY = "yeondune-local-api-key"
+# 무료 티어에서 가장 안정적으로 동작하는 경량 텍스트 모델 (2026-12-20 실측 HTTP 200, 약 1~2초)
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 def _env(name: str, default: str | None = None) -> str | None:
@@ -102,6 +104,22 @@ def database_url() -> str | None:
 def db_backend() -> str:
     """현재 사용할 DB 백엔드: 'postgresql' 또는 'sqlite'."""
     return "postgresql" if database_url() else "sqlite"
+
+
+def gemini_api_key() -> str | None:
+    """Gemini API 키. 비어 있으면 자동 답장 비활성화(기존 동작 유지)."""
+    return _env("GEMINI_API_KEY")
+
+
+def gemini_model() -> str:
+    """사용할 Gemini 모델 ID. GEMINI_MODEL 환경변수로 덮어쓸 수 있다."""
+    return _env("GEMINI_MODEL", DEFAULT_GEMINI_MODEL) or DEFAULT_GEMINI_MODEL
+
+
+def gemini_auto_reply() -> bool:
+    """Gemini 자동 답장 온오프. 기본 true, 'false'/'0'/'off'/'no' 면 끈다."""
+    raw = (_env("GEMINI_AUTO_REPLY", "true") or "true").lower()
+    return raw not in {"0", "false", "no", "off"}
 
 
 def secret_key() -> str:

@@ -29,6 +29,11 @@ services:
         value: data # 영구 디스크를 붙이면 예: /var/data (아래 주석 참고)
       - key: DATABASE_URL
         sync: false # Neon 등 PostgreSQL URL (postgresql://...?sslmode=require). 비워 두면 기존 SQLite 로 동작
+      - key: GEMINI_API_KEY
+        sync: false # Gemini 실시간 직원 자동 답장 키 (Google AI Studio). 비워 두면 자동 답장 비활성화
+    # ── Gemini 실시간 직원 자동 답장 (선택) ──
+    # GEMINI_MODEL 기본값 gemini-3.5-flash-lite, GEMINI_AUTO_REPLY 기본값 true.
+    # 자동 답장만 잠시 끄려면 Environment 에 GEMINI_AUTO_REPLY=false 를 추가하세요.
     # ── 영구 저장 ──
     # Render 대시보드 → Environment 에 DATABASE_URL 을 넣으면 PostgreSQL(Neon 등)에 영구 저장합니다.
     # DATABASE_URL 이 없으면 아래 DATA_DIR 의 로컬 SQLite 를 사용합니다.

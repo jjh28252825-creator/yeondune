@@ -58,6 +58,7 @@ yeondune-ai/
 │   ├── db.py                     # 스키마 · 시드 · PostgreSQL/SQLite 어댑터
 │   ├── auth.py                   # 대표 로그인(서명 토큰) · API 키 인증
 │   ├── models.py                 # Pydantic 요청 스키마
+│   ├── gemini_bot.py             # Gemini 실시간 직원 자동 답장 엔진 (REST 직접 호출)
 │   ├── requirements.txt          # 실행 의존성
 │   ├── requirements-dev.txt      # 테스트 의존성 (pytest, httpx)
 │   ├── render.yaml               # Render Blueprint
@@ -66,7 +67,8 @@ yeondune-ai/
 │   └── tests/
 │       ├── conftest.py           # 테스트용 환경 고정 · TestClient 픽스처
 │       ├── test_api.py           # API 통합 테스트 (11개)
-│       └── test_db_compat.py     # DB 호환·방언 변환 테스트 (12개)
+│       ├── test_db_compat.py     # DB 호환·방언 변환 테스트 (12개)
+│       └── test_gemini_bot.py    # Gemini 자동 답장 테스트 (21개, 호출 모킹)
 ├── frontend/                     # 2단계: 회사 어플 (GitHub Pages)
 │   ├── index.html                # 4개 탭 셸 · 로그인 화면 · 모달
 │   ├── styles.css                # 카카오톡 다크모드 스타일 (#1E1E1E / #FEE500)
@@ -142,6 +144,9 @@ python3 -m http.server 5500 --directory frontend
 | `DATA_DIR` | 선택 | `backend/data` | SQLite 데이터 디렉토리 |
 | `DB_PATH` | 선택 | `$DATA_DIR/yeondune.db` | SQLite 파일 경로 (`DATA_DIR` 보다 우선) |
 | `MAX_EMPLOYEES` | 선택 | `20` | 추가 가능한 최대 직원 수. `0` 이면 무제한 |
+| `GEMINI_API_KEY` | 선택 | 없음 | Gemini 실시간 직원 자동 답장 API 키. 비우면 자동 답장 비활성화(기존 동작 유지) |
+| `GEMINI_MODEL` | 선택 | `gemini-3.5-flash-lite` | 자동 답장에 쓸 Gemini 모델 ID |
+| `GEMINI_AUTO_REPLY` | 선택 | `true` | `false` 면 자동 답장 끔 (키를 지우지 않고 일시 중지) |
 
 ---
 
@@ -166,6 +171,7 @@ python3 -m http.server 5500 --directory frontend
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/healthz` | 상태 확인 (인증 불필요) → `{"status":"ok","company":"연두네"}` |
+| GET | `/api/bot/status` | Gemini 자동 답장 상태 → `{"enabled":bool,"model":str,"auto_reply":bool,"api_key_configured":bool}` (키 값 미포함) |
 | POST | `/api/auth/login` | 대표 로그인 → `access_token` 발급 |
 | GET | `/api/auth/me` | 현재 인증 정보 |
 | POST | `/api/auth/logout` | 세션 토큰 무효화 |
@@ -219,6 +225,15 @@ python3 -m http.server 5500 --directory frontend
 - 본문 `@연두기획` / `@전체` 멘션 또는 `mentions: ["연두기획"]`, `recipient_ids: [1]` 로 대상을 덮어쓸 수 있습니다.
 - 답장은 해당 방에 직원 명의 메시지로 기록되고, 원 발신자에게 `incoming_replies` 행이 생성됩니다.
 - 같은 대기열에 중복 답장 시 `409`, 다른 직원 대기열에 답장 시 `403` 입니다.
+
+**Gemini 실시간 자동 답장** (`GEMINI_API_KEY` 설정 + `GEMINI_AUTO_REPLY=true` 일 때만 동작):
+
+- `POST /api/messages` 가 응답을 돌려준 뒤 백그라운드 태스크로 각 직원이 Gemini(`generateContent`)에게 답장을 생성해 방에 올립니다(약 1~3초).
+- 대상은 대표(`ceo`)·총괄 매니저(`manager`)가 보낸 메시지로 한정합니다. 직원(`employee`) 메시지에는 답장하지 않아 무한 루프를 막습니다.
+- 전사 피드(`feed`)에서 멘션이 없으면 `연두기획` 1명만, `@이름` 멘션이 있으면 멘션된 직원들이, `@전체` 면 활성 직원 전원이 답장합니다.
+- 부서 단톡방(`dept`)·회의실(`meeting`)은 최대 2명까지만 답장합니다. 1:1(`dm`)은 상대 직원 1명이 답장합니다.
+- 답장 생성에는 직원의 `name`·`role`·`department`·`description`, 최근 방 메시지 최대 10개, 관련 공유 지식 최대 5건이 사용됩니다.
+- Gemini 오류(429·503·타임아웃·네트워크) 시에는 경고 로그만 남기고 해당 `relay_queue` 행을 `pending` 으로 유지합니다.
 
 ### 5-5. 공유 지식
 
@@ -316,7 +331,7 @@ draft ──(team_review)──▶ team_review ──(lead_approved)──▶ le
 
 ## 8. 테스트 결과 요약
 
-### 8-1. 백엔드 pytest — **11 passed**
+### 8-1. 백엔드 pytest — **44 passed** (기존 23건 + Gemini 자동 답장 21건)
 
 ```
 $ cd backend && python3 -m pytest -v
@@ -331,6 +346,7 @@ tests/test_api.py::test_employee_mention_incoming_replies_and_ack PASSED
 tests/test_api.py::test_knowledge_crud PASSED
 tests/test_api.py::test_approval_full_flow PASSED
 tests/test_api.py::test_approval_hold_reopen_reject_and_direct_approve PASSED
+# + tests/test_db_compat.py (12개) + tests/test_gemini_bot.py (21개, Gemini 호출 모킹)
 ```
 
 ### 8-2. 프론트엔드 + 백엔드 E2E (Playwright headless Chromium) — 26 checks 통과
