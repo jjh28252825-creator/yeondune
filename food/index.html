@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#120e0c">
+  <title>전남광주특별맛집 | 광주·전남 찐맛집 링크 모음</title>
+  <meta name="description" content="광주·전남 현지인 찐맛집 내돈내산 기록 🍲 — 전남광주특별맛집 쇼츠 1~8편 맛집 후기, 쇼츠·블로그·쿠팡 연계 상품 링크를 한곳에서.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="전남광주특별맛집">
+  <meta property="og:title" content="전남광주특별맛집 | 광주·전남 찐맛집 링크 모음">
+  <meta property="og:description" content="광주·전남 현지인 찐맛집 내돈내산 기록 🍲">
+  <meta property="og:url" content="https://jjh28252825-creator.github.io/yeondune/food/">
+  <link rel="icon" type="image/png" href="profile.png">
+  <link rel="apple-touch-icon" href="profile.png">
+  <style>
+    :root {
+      --bg: #120e0c;
+      --card: #1f1815;
+      --card2: #281f1a;
+      --line: rgba(255, 220, 180, .10);
+      --text: #f6eee4;
+      --muted: #c8b7a6;
+      --dim: #9d8b7b;
+      --gold: #f0b85a;
+      --orange: #ff7a33;
+      --red: #ff4d2e;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(620px 340px at 50% -70px, rgba(255, 122, 51, .20), transparent 70%),
+        radial-gradient(520px 420px at 110% 28%, rgba(240, 184, 90, .07), transparent 70%),
+        var(--bg);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      word-break: keep-all;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; }
+
+    /* 상단 고지 바 */
+    .notice {
+      background: linear-gradient(180deg, rgba(240, 184, 90, .16), rgba(240, 184, 90, .06));
+      border-bottom: 1px solid rgba(240, 184, 90, .24);
+      padding: 9px 14px 10px;
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: #f1dfc4;
+    }
+    .notice p { margin: 0; text-align: center; }
+    .notice p + p { margin-top: 2px; color: #e2cdb0; }
+
+    .wrap { max-width: 480px; margin: 0 auto; padding: 0 16px 36px; }
+
+    /* 프로필 */
+    .profile { padding: 28px 0 8px; text-align: center; }
+    .avatar {
+      width: 104px; height: 104px; margin: 0 auto 14px; padding: 3px; border-radius: 50%;
+      background: conic-gradient(from 180deg, var(--gold), var(--orange), #ffc56b, var(--gold));
+      box-shadow: 0 12px 32px rgba(255, 122, 51, .28), 0 0 0 6px rgba(240, 184, 90, .06);
+    }
+    .avatar img { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; background: #14100e; }
+    h1 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -.02em; }
+    .tagline { margin: 5px 0 0; color: var(--muted); font-size: 13.5px; }
+
+    .socials { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
+    .social {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      padding: 10px 4px 9px; border-radius: 14px; min-height: 62px;
+      background: var(--card); border: 1px solid var(--line);
+      text-decoration: none; font-size: 11px; font-weight: 700; color: #f0e4d6;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+    .social:active { transform: scale(.95); background: var(--card2); }
+    .social svg { width: 21px; height: 21px; display: block; }
+    .social.yt svg { fill: #ff3b3b; }
+    .social.ig svg { stroke: #ff6b9d; }
+    .social.ig svg .dot { fill: #ff6b9d; stroke: none; }
+    .social.nv svg { fill: #03c75a; }
+    .social.mail svg { stroke: var(--gold); }
+
+    /* 목록 머리 */
+    .list-head { display: flex; align-items: baseline; justify-content: space-between; margin: 20px 2px 10px; }
+    .list-head h2 { margin: 0; font-size: 16.5px; font-weight: 800; letter-spacing: -.01em; }
+    .list-head span { font-size: 11.5px; color: var(--dim); }
+
+    /* 카드 */
+    .card {
+      position: relative; overflow: hidden;
+      margin-bottom: 14px; padding: 16px 15px 15px;
+      border-radius: 20px; border: 1px solid var(--line);
+      background: linear-gradient(180deg, var(--card2), var(--card));
+      box-shadow: 0 10px 26px rgba(0, 0, 0, .30);
+    }
+    .card::before {
+      content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+      background: linear-gradient(90deg, var(--orange), var(--gold) 45%, transparent 92%);
+      opacity: .8;
+    }
+    .card.hot {
+      border-color: rgba(240, 184, 90, .36);
+      box-shadow: 0 12px 30px rgba(255, 122, 51, .16), 0 10px 26px rgba(0, 0, 0, .30);
+    }
+    .card-top { display: flex; gap: 10px; align-items: flex-start; }
+    .ep {
+      flex: none; display: inline-flex; align-items: center; justify-content: center;
+      min-width: 40px; height: 26px; padding: 0 9px; margin-top: 2px;
+      border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .01em;
+      background: rgba(255, 122, 51, .14); border: 1px solid rgba(255, 122, 51, .38); color: #ffb27a;
+    }
+    .card.hot .ep {
+      background: linear-gradient(135deg, var(--orange), #ffb347);
+      border-color: transparent; color: #1c0e06;
+    }
+    .titles { flex: 1; min-width: 0; }
+    .title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    h3 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.02em; line-height: 1.3; }
+    .badge {
+      display: inline-flex; align-items: center; height: 21px; padding: 0 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; white-space: nowrap;
+      background: rgba(255, 77, 46, .20); border: 1px solid rgba(255, 120, 70, .55); color: #ffc0a6;
+    }
+    .loc { margin: 4px 0 0; font-size: 12px; color: var(--dim); }
+    .summary {
+      margin: 11px 0 12px; padding-left: 10px;
+      border-left: 2px solid rgba(240, 184, 90, .5);
+      font-size: 13.5px; color: #eddfd0; line-height: 1.5;
+    }
+    .product {
+      margin-bottom: 12px; padding: 11px 12px 11px;
+      border-radius: 14px; background: rgba(0, 0, 0, .26); border: 1px solid var(--line);
+    }
+    .p-label { margin-bottom: 5px; font-size: 10.5px; letter-spacing: .02em; color: var(--dim); }
+    .p-name { font-size: 13px; font-weight: 600; line-height: 1.45; color: #f4e9dc; }
+    .p-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 7px; }
+    .p-price { font-size: 15.5px; font-weight: 800; color: var(--gold); letter-spacing: -.01em; }
+    .p-sub { font-size: 11px; color: var(--dim); }
+    .ship {
+      font-size: 10.5px; font-weight: 700; color: #bfe0ff;
+      background: rgba(90, 170, 255, .12); border: 1px solid rgba(90, 170, 255, .28);
+      border-radius: 6px; padding: 2px 6px;
+    }
+
+    /* 버튼 */
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 46px; border-radius: 14px; text-decoration: none;
+      font-weight: 800; font-size: 14.5px; letter-spacing: -.01em;
+      transition: transform .12s ease, filter .12s ease, border-color .12s ease;
+    }
+    .btn:active { transform: scale(.975); filter: brightness(1.08); }
+    .btn.primary {
+      background: linear-gradient(135deg, #ff6a2b, #ff3d2e); color: #fff;
+      box-shadow: 0 8px 20px rgba(255, 77, 46, .32), inset 0 1px 0 rgba(255, 255, 255, .25);
+    }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .btn.ghost {
+      min-height: 42px; font-size: 13.5px; color: #f1e6d8;
+      background: rgba(255, 255, 255, .045); border: 1px solid var(--line);
+    }
+
+    /* 푸터 */
+    footer {
+      margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line);
+      text-align: center; font-size: 11px; line-height: 1.7; color: var(--dim);
+    }
+    footer p { margin: 0; }
+    footer p + p { margin-top: 4px; }
+    footer .copy { margin-top: 10px; color: #8a7a6c; letter-spacing: .02em; }
+
+    @media (min-width: 520px) {
+      .wrap { padding-left: 0; padding-right: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="notice" role="note">
+    <p>※ 아래 상품 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+    <p>방문일 기준 후기이며 매장 메뉴·가격은 변동될 수 있습니다.</p>
+  </div>
+
+  <div class="wrap">
+    <header class="profile">
+      <div class="avatar"><img src="profile.png" alt="전남광주특별맛집 프로필 아이콘" width="104" height="104"></div>
+      <h1>전남광주특별맛집</h1>
+      <p class="tagline">광주·전남 현지인 찐맛집 내돈내산 기록 🍲</p>
+      <nav class="socials" aria-label="채널 및 협업 문의">
+        <a class="social yt" href="https://www.youtube.com/@jeonnamgwangju_food" target="_blank" rel="noopener noreferrer" aria-label="YouTube 채널">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4L15.8 12l-6.2 3.6z"/></svg>
+          <span>YouTube</span>
+        </a>
+        <a class="social ig" href="https://www.instagram.com/jeonnamgwangju_food/" target="_blank" rel="noopener noreferrer" aria-label="인스타그램">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.6"/><circle cx="12" cy="12" r="4.1"/><circle class="dot" cx="17.4" cy="6.6" r="1.35"/></svg>
+          <span>인스타</span>
+        </a>
+        <a class="social nv" href="https://m.blog.naver.com/jangko1119" target="_blank" rel="noopener noreferrer" aria-label="네이버 블로그">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.4" y="2.4" width="19.2" height="19.2" rx="5.2"/><path fill="#fff" d="M7.6 17.2V6.8h2.5l3.8 6.1V6.8h2.5v10.4h-2.5l-3.8-6.1v6.1z"/></svg>
+          <span>블로그</span>
+        </a>
+        <a class="social mail" href="mailto:jangina221119@naver.com" aria-label="협업 문의 메일">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="4.8" width="18.4" height="14.4" rx="3.2"/><path d="M3.8 7.2 12 13.2l8.2-6"/></svg>
+          <span>협업 문의</span>
+        </a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="list-head">
+        <h2>🍜 맛집 후기 8편</h2>
+        <span>최신순 · 8편 → 1편</span>
+      </div>
+      <article class="card">
+        <div class="card-top">
+          <span class="ep">8편</span>
+          <div class="titles">
+            <div class="title-row">
+              <h3>수완지구 국가대표짬뽕</h3>
+            </div>
+            <p class="loc">📍 광주 광산구 수완지구 · 백짬뽕</p>
+          </div>
+        </div>
+        <p class="summary">뽀얀 국물 백짬뽕 9,900원 + 옛날짜장 7,000원 + 미니탕수육</p>
+        <div class="product">
+          <div class="p-label">🛒 쿠팡 연계 상품</div>
+          <div class="p-name">윙잇 여경옥셰프 해물백짬뽕 (냉동), 630g, 2개</div>
+          <div class="p-row">
+            <span class="p-price">19,360원</span>
+            <span class="ship">로켓프레시</span>
+          </div>
+        </div>
+        <a class="btn primary" href="https://link.coupang.com/a/jDeKfY5X76" target="_blank" rel="noopener noreferrer">🛒 쿠팡에서 보기</a>
+        <div class="btn-row">
+          <a class="btn ghost shorts" href="https://www.youtube.com/shorts/-OGiqcuvRDs" target="_blank" rel="noopener noreferrer">📺 쇼츠</a>
+          <a class="btn ghost blog" href="https://m.blog.naver.com/jangko1119/224480968343" target="_blank" rel="noopener noreferrer">📝 블로그</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="ep">7편</span>
+          <div class="titles">
+            <div class="title-row">
+              <h3>하남 엄니도시락</h3>
+            </div>
+            <p class="loc">📍 광주 광산구 하남산단 · 한식뷔페</p>
+          </div>
+        </div>
+        <p class="summary">성인 8,000원 한식뷔페 (점심 10:30~14:30)</p>
+        <div class="product">
+          <div class="p-label">🛒 쿠팡 연계 상품</div>
+          <div class="p-name">정미경키친 베스트 반찬 9종 모둠, 1세트, 300g</div>
+          <div class="p-row">
+            <span class="p-price">12,800원</span>
+              <span class="p-sub">(2% 할인, 정상가 13,120원)</span>
+            <span class="ship">로켓프레시</span>
+          </div>
+        </div>
+        <a class="btn primary" href="https://link.coupang.com/a/jDeaKFb1lA" target="_blank" rel="noopener noreferrer">🛒 쿠팡에서 보기</a>
+        <div class="btn-row">
+          <a class="btn ghost shorts" href="https://www.youtube.com/shorts/zvefGYpu1y0" target="_blank" rel="noopener noreferrer">📺 쇼츠</a>
+          <a class="btn ghost blog" href="https://m.blog.naver.com/jangko1119/224392442121" target="_blank" rel="noopener noreferrer">📝 블로그</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="ep">6편</span>
+          <div class="titles">
+            <div class="title-row">
+              <h3>송정동 끝판왕새우</h3>
+            </div>
+            <p class="loc">📍 광주 광산구 송정동 · 왕새우구이</p>
+          </div>
+        </div>
+        <p class="summary">수조에서 바로 건진 활 왕새우 소금구이 + 바삭한 새우머리튀김</p>
+        <div class="product">
+          <div class="p-label">🛒 쿠팡 연계 상품</div>
+          <div class="p-name">어부심 국내산 왕새우 (냉동), 500g(대, 15미), 1개</div>
+          <div class="p-row">
+            <span class="p-price">13,900원</span>
+              <span class="p-sub">(36% 할인)</span>
+            <span class="ship">로켓프레시</span>
+          </div>
+        </div>
+        <a class="btn primary" href="https://link.coupang.com/a/jBr9KVuvm0" target="_blank" rel="noopener noreferrer">🛒 쿠팡에서 보기</a>
+        <div class="btn-row">
+          <a class="btn ghost shorts" href="https://www.youtube.com/shorts/8l49alUvypY" target="_blank" rel="noopener noreferrer">📺 쇼츠</a>
+          <a class="btn ghost blog" href="https://m.blog.naver.com/jangko1119/224431392943" target="_blank" rel="noopener noreferrer">📝 블로그</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="ep">5편</span>
+          <div class="titles">
+            <div class="title-row">
+              <h3>충장로 애상회전훠궈</h3>
+            </div>
+            <p class="loc">📍 광주 동구 충장로 · 마라탕</p>
+          </div>
+        </div>
+        <p class="summary">평일 점심 16,900원 회전훠궈 무한리필 (저녁·주말 19,900원)</p>
+        <div class="product">
+          <div class="p-label">🛒 쿠팡 연계 상품</div>
+          <div class="p-name">프로즌 원팩 마라탕 보통맛 (냉동), 450g, 1개</div>
+          <div class="p-row">
+            <span class="p-price">6,550원</span>
+              <span class="p-sub">(11% 할인)</span>
+            <span class="ship">로켓프레시</span>
+          </div>
+        </div>
+        <a class="btn primary" href="https://link.coupang.com/a/jBr6JDMuke" target="_blank" rel="noopener noreferrer">🛒 쿠팡에서 보기</a>
+        <div class="btn-row">
+          <a class="btn ghost shorts" href="https://www.youtube.com/shorts/xWKQnZ-5820" target="_blank" rel="noopener noreferrer">📺 쇼츠</a>
+          <a class="btn ghost blog" href="https://m.blog.naver.com/jangko1119/224426019528" target="_blank" rel="noopener noreferrer">📝 블로그</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="ep">4편</span>
+          <div class="titles">
+            <div class="title-row">
+              <h3>전대 후문 스피드반점</h3>
+            </div>
+            <p class="loc">📍 광주 북구 전대 후문 · 중국집</p>
+          </div>
+        </div>
+        <p class="summary">짜장면 4,000원 · 미니탕수육 6,000원 · 차돌짬뽕 8,000원</p>
+        <div class="product">
+          <div class="p-label">🛒 쿠팡 연계 상품</div>
+          <div class="p-name">중식대가 여경래 짜장면 2인분 (냉동), 1.08kg, 1개</div>
+          <div class="p-row">
+            <span class="p-price">9,320원</span>
+            <span class="ship">로켓프레시</span>
+          </div>
+        </div>
+        <a class="btn primary" href="https://link.coupang.com/a/jBr5MfBSdE" target="_blank" rel="noopener noreferrer">🛒 쿠팡에서 보기</a>
+        <div class="btn-row">
+          <a class="btn ghost shorts" href="https://www.youtube.com/shorts/3RkSXjGKv-E" target="_blank" rel="noopener noreferrer">📺 쇼츠</a>
+          <a class="btn ghost blog" href="https://m.blog.naver.com/jangko1119/224489044198" target="_blank" rel="noopener noreferrer">📝 블로그</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="ep">3편</span>
+          <div class="titles">
+            <div class="title-row">
+              <h3>양동시장 미식정</h3>
+            </div>
+            <p class="loc">📍 광주 서구 양동시장 · 뼈해장국</p>
+          </div>
+        </div>
+        <p class="summary">뼈해장국 + 돌솥밥 10,000원</p>
+        <div class="product">
+          <div class="p-label">🛒 쿠팡 연계 상품</div>
+          <div class="p-name">남가네설악추어탕 뼈다귀해장국, 900g, 3개</div>
+          <div class="p-row">
+            <span class="p-price">23,700원</span>
+            <span class="ship">로켓배송(내일 도착)</span>
+          </div>
+        </div>
+        <a class="btn primary" href="https://link.coupang.com/a/jBr4y8Ca4q" target="_blank" rel="noopener noreferrer">🛒 쿠팡에서 보기</a>
+        <div class="btn-row">
+          <a class="btn ghost shorts" href="https://www.youtube.com/shorts/lWReXZKWBFQ" target="_blank" rel="noopener noreferrer">📺 쇼츠</a>
+          <a class="btn ghost blog" href="https://m.blog.naver.com/jangko1119/224422009859" target="_blank" rel="noopener noreferrer">📝 블로그</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="ep">2편</span>
+          <div class="titles">
+            <div class="title-row">
+              <h3>영선닭갈비</h3>
+            </div>
+            <p class="loc">📍 광주 광산구 월곡동 · 치즈 닭갈비</p>
+          </div>
+        </div>
+        <p class="summary">뼈없는 닭갈비 + 사장님이 토치로 구워주는 치즈사리, 마무리 볶음밥</p>
+        <div class="product">
+          <div class="p-label">🛒 쿠팡 연계 상품</div>
+          <div class="p-name">심쿡 더블 치즈 닭갈비 2인분, 1개, 910g</div>
+          <div class="p-row">
+            <span class="p-price">15,900원</span>
+              <span class="p-sub">(5% 할인, 정상가 16,900원)</span>
+            <span class="ship">일반배송</span>
+          </div>
+        </div>
+        <a class="btn primary" href="https://link.coupang.com/a/jBr0WQwtEa" target="_blank" rel="noopener noreferrer">🛒 쿠팡에서 보기</a>
+        <div class="btn-row">
+          <a class="btn ghost shorts" href="https://www.youtube.com/shorts/iDI7roCfcRs" target="_blank" rel="noopener noreferrer">📺 쇼츠</a>
+          <a class="btn ghost blog" href="https://m.blog.naver.com/jangko1119/224422494988" target="_blank" rel="noopener noreferrer">📝 블로그</a>
+        </div>
+      </article>
+      <article class="card hot">
+        <div class="card-top">
+          <span class="ep">1편</span>
+          <div class="titles">
+            <div class="title-row">
+              <h3>내고향국밥</h3>
+            <span class="badge">🔥 인기</span>
+            </div>
+            <p class="loc">📍 광주 북구 운암동 · 콩나물국밥</p>
+          </div>
+        </div>
+        <p class="summary">6,900원 콩나물국밥 + 돌솥밥</p>
+        <div class="product">
+          <div class="p-label">🛒 쿠팡 연계 상품</div>
+          <div class="p-name">MYCHEF 전주식 해장 콩나물 국밥 밀키트 2인분, 442g, 1개</div>
+          <div class="p-row">
+            <span class="p-price">7,600원</span>
+              <span class="p-sub">(11% 할인)</span>
+            <span class="ship">로켓프레시</span>
+          </div>
+        </div>
+        <a class="btn primary" href="https://link.coupang.com/a/jBrTyxYxae" target="_blank" rel="noopener noreferrer">🛒 쿠팡에서 보기</a>
+        <div class="btn-row">
+          <a class="btn ghost shorts" href="https://www.youtube.com/shorts/B-0xjwzJImo" target="_blank" rel="noopener noreferrer">📺 쇼츠</a>
+          <a class="btn ghost blog" href="https://m.blog.naver.com/jangko1119/224447016075" target="_blank" rel="noopener noreferrer">📝 블로그</a>
+        </div>
+      </article>
+    </main>
+
+    <footer>
+      <p>※ 아래 상품 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+      <p>방문일 기준 후기이며 매장 메뉴·가격은 변동될 수 있습니다.</p>
+      <p>쿠팡 상품 가격·배송 정보는 정리 시점 기준이며, 쿠팡 가격은 수시로 바뀝니다.</p>
+      <p class="copy">© 전남광주특별맛집 · 광주·전남 현지인 찐맛집 내돈내산 기록 🍲</p>
+    </footer>
+  </div>
+</body>
+</html>
