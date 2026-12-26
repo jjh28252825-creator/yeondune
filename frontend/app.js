@@ -752,6 +752,16 @@
 
   // ═════════════════════════ 2. 조직도 ═════════════════════════
 
+  // 5단계 공정 파이프라인: 역할 앞의 'N단계' 숫자로 공정 순서를 정한다.
+  function stageNumber(e) {
+    const m = /(\d+)\s*단계/.exec(e.role || '');
+    return m ? Number(m[1]) : 999;
+  }
+
+  function sortByStage(list) {
+    return [...list].sort((a, b) => stageNumber(a) - stageNumber(b) || a.id - b.id);
+  }
+
   function renderOrg() {
     const container = $('#org-content');
     if (!container) return;
@@ -761,23 +771,17 @@
     const maxLabel = c.max_employees ? `정원 ${c.max_employees}명` : '정원 무제한';
     const sub = $('#org-sub');
     if (sub) {
-      sub.textContent = `대표 ${c.ceo?.name || '정호'} · 총괄 매니저 ${c.manager?.name || '햇살'} · 실무 직원 ${activeCount}명 활성 / 전체 ${total}명 (${maxLabel})`;
+      sub.textContent = `대표 ${c.ceo?.name || '정호'} · 총괄 매니저 ${c.manager?.name || '햇살'} · 5단계 공정 파이프라인 ${activeCount}명 활성 / 전체 ${total}명 (${maxLabel})`;
     }
 
     container.innerHTML = '';
-    container.appendChild(el('div', { class: 'leadership-grid' },
+    container.appendChild(el('div', { class: 'leadership-grid single' },
       el('div', { class: 'leader-card' },
         el('div', { class: 'leader-avatar', text: '👔' }),
         el('div', {},
           el('div', { class: 'leader-name', text: `${c.ceo?.name || '정호'} 대표` }),
-          el('div', { class: 'leader-role', text: '대표 (CEO) · 최종 의사결정 및 결재 승인' }),
-          el('div', { class: 'leader-desc', text: '회사의 모든 최종 결정과 배포 승인을 담당합니다.' }))),
-      el('div', { class: 'leader-card manager' },
-        el('div', { class: 'leader-avatar', text: '🌟' }),
-        el('div', {},
-          el('div', { class: 'leader-name', text: `${c.manager?.name || '햇살'} · 총괄 매니저` }),
-          el('div', { class: 'leader-role', text: '메인 AI · 총괄 매니저' }),
-          el('div', { class: 'leader-desc', text: '업무 분배 · 결과 취합 · 대외 실행 · 대표 보고' })))));
+          el('div', { class: 'leader-role', text: '대표 (CEO) · 최종 승인 · 네이버 앱 발행' }),
+          el('div', { class: 'leader-desc', text: '회사의 모든 최종 결정과 결재 승인, 네이버 앱 발행을 직접 담당합니다.' })))));
 
     const groups = new Map();
     for (const e of state.employees) {
@@ -789,21 +793,27 @@
       return;
     }
     for (const [dept, emps] of groups) {
+      const sorted = sortByStage(emps);
+      const flow = sorted.filter((e) => e.status === 'active')
+        .map((e) => `${stageNumber(e) < 999 ? `${stageNumber(e)}단계 ` : ''}${e.name}`)
+        .join(' → ');
       container.appendChild(el('div', { class: 'dept-group' },
         el('div', { class: 'dept-head' },
           el('h3', { text: dept }),
-          el('span', { class: 'count-pill', text: `${emps.length}명` })),
-        el('div', { class: 'employee-grid' }, ...emps.map(employeeCard))));
+          el('span', { class: 'count-pill', text: `${emps.length}명` }),
+          flow ? el('span', { class: 'pipeline-flow', text: flow }) : null),
+        el('div', { class: 'employee-grid' }, ...sorted.map(employeeCard))));
     }
   }
 
   function employeeCard(e) {
-    return el('div', { class: 'employee-card' + (e.status === 'inactive' ? ' inactive' : '') },
+    return el('div', { class: 'employee-card' + (e.status === 'inactive' ? ' inactive' : '') + (e.is_manager ? ' manager' : '') },
       el('div', { class: 'emp-top' },
         el('div', { class: 'emp-avatar', text: e.emoji || '🙂', style: { borderColor: e.color || '#3A3A3D' } }),
         el('div', { style: { minWidth: '0' } },
           el('div', { class: 'emp-name-row' },
             el('span', { class: 'emp-name', text: e.name }),
+            e.is_manager ? el('span', { class: 'manager-badge', text: '총괄 매니저' }) : null,
             el('span', { class: `status-badge ${e.status}`, text: e.status === 'active' ? '활성' : '비활성' })),
           el('div', { class: 'emp-role', text: e.role }))),
       el('div', { class: 'emp-desc', text: e.description || '담당 업무 설명이 아직 없습니다.' }),
@@ -814,9 +824,9 @@
 
   function openEmployeeModal(emp = null) {
     const isEdit = Boolean(emp);
-    const nameInput = el('input', { name: 'name', type: 'text', maxlength: '40', value: emp?.name || '', placeholder: '예) 연두개발' });
-    const roleInput = el('input', { name: 'role', type: 'text', maxlength: '80', value: emp?.role || '', placeholder: '예) 시스템·개발 담당' });
-    const deptInput = el('input', { name: 'department', type: 'text', maxlength: '40', value: emp?.department || '', list: 'emp-dept-list', placeholder: '예) 개발팀' });
+    const nameInput = el('input', { name: 'name', type: 'text', maxlength: '40', value: emp?.name || '', placeholder: '예) 뮤즈 1' });
+    const roleInput = el('input', { name: 'role', type: 'text', maxlength: '80', value: emp?.role || '', placeholder: '예) 3단계 · 사진 제작' });
+    const deptInput = el('input', { name: 'department', type: 'text', maxlength: '40', value: emp?.department || '', list: 'emp-dept-list', placeholder: '예) 제작 파이프라인' });
     const emojiInput = el('input', { name: 'emoji', type: 'text', maxlength: '8', value: emp?.emoji || '🙂' });
     const colorInput = el('input', { name: 'color', type: 'color', value: emp?.color || '#8BC34A' });
     const statusSelect = el('select', { name: 'status' },
@@ -831,7 +841,7 @@
     openModal({
       title: isEdit ? `직원 수정 · ${emp.name}` : '새 직원 추가',
       body: [
-        formField('직원 이름 (호칭)', nameInput, '예: 연두기획, 연두스튜디오, 연두커머스, 연두개발'),
+        formField('직원 이름 (호칭)', nameInput, '예: 제미나이, 뮤즈 1, 뮤즈 2, 햇살, 와플'),
         el('div', { class: 'field-row' },
           formField('역할', roleInput),
           formField('부서', deptInput)),

@@ -3,7 +3,8 @@
 실제 Gemini API 는 호출하지 않고 `gemini_bot.call_gemini` / `urllib.request.urlopen` 을 모킹한다.
 검증 범위:
 - GEMINI_API_KEY 미설정 / GEMINI_AUTO_REPLY=false 시 완전 비활성화
-- DM 1명 답장, 부서방 최대 2명 답장, 전사 피드 멘션 없음 → 연두기획 1명만 / 멘션·@전체 → 해당 직원
+- DM 1명 답장, 부서방 최대 2명 답장, 전사 피드 멘션 없음 → 제미나이 1명만 / 멘션·@전체 → 해당 Gemini 직원
+- Gemini 자동 답장은 Gemini 페르소나 3명(제미나이·뮤즈 1·뮤즈 2)에게만 — 실제 피클 비서(햇살·와플)는 절대 사칭하지 않음
 - 직원(employee)·시스템(system) 메시지에는 자동 답장하지 않음 (무한 루프 방지)
 - 답장 저장 시 messages / relay_queue(replied) / incoming_replies 갱신과 방 메시지 순서
 - Gemini 오류(429·타임아웃) 시 서버 응답 정상 + queue row pending 유지
@@ -80,6 +81,9 @@ def test_bot_status_disabled_without_key(client, api_headers, ceo_headers, monke
         "model": "gemini-3.5-flash-lite",
         "auto_reply": True,
         "api_key_configured": False,
+        "gemini_employees": ["제미나이", "뮤즈 1", "뮤즈 2"],
+        "pickle_employees": ["햇살", "와플"],
+        "feed_default_replier": "제미나이",
     }
 
     # 키가 없으면 메시지를 보내도 자동 답장이 없다 (queue 는 pending 유지)
@@ -105,7 +109,7 @@ def test_bot_disabled_when_auto_reply_false(client, api_headers, ceo_headers, mo
     assert status.json()["api_key_configured"] is True
     assert "test-gemini-key-not-real" not in status.text
 
-    dm = _dm(client, ceo_headers, 2)
+    dm = _dm(client, ceo_headers, 2)  # 정호 ↔ 뮤즈 1
     resp = client.post(
         "/api/messages", headers=ceo_headers, json={"room_id": dm["id"], "content": "영상 편집 언제 돼요?"}
     )
@@ -134,7 +138,7 @@ def test_dm_auto_reply_creates_employee_message(client, api_headers, ceo_headers
     reply_text = "네, 대표님. 캐시워크 정답 키워드로 도입부 3문장 초안부터 잡아서 공유드리겠습니다."
     monkeypatch.setattr(gemini_bot, "call_gemini", _fake_gemini(calls, reply_text))
 
-    dm = _dm(client, ceo_headers, 1)  # 정호 ↔ 연두기획
+    dm = _dm(client, ceo_headers, 1)  # 정호 ↔ 제미나이 (1단계 리서치)
     resp = client.post(
         "/api/messages",
         headers=ceo_headers,
@@ -144,25 +148,29 @@ def test_dm_auto_reply_creates_employee_message(client, api_headers, ceo_headers
     sent = resp.json()
     source_msg_id = sent["message"]["id"]
     queue_id = sent["queued_for"][0]["queue_id"]
-    assert [(q["employee_id"], q["employee_name"]) for q in sent["queued_for"]] == [(1, "연두기획")]
+    assert [(q["employee_id"], q["employee_name"]) for q in sent["queued_for"]] == [(1, "제미나이")]
 
-    # 1명만 호출, 프롬프트에 직원 정보·이전 대화·공유 지식 포함
+    # 1명만 호출, 프롬프트에 직원 정보·5단계 파이프라인·이전 대화·공유 지식 포함
     assert len(calls) == 1
     system_prompt = calls[0]["system"]
     user_prompt = calls[0]["user"]
-    assert "연두기획" in system_prompt
-    assert "기획·블로그 담당" in system_prompt
-    assert "기획팀" in system_prompt
-    assert "블로그 주제 발굴" in system_prompt  # description
+    assert "제미나이" in system_prompt
+    assert "1단계 · 리서치" in system_prompt
+    assert "제작 파이프라인" in system_prompt
+    assert "최신 이슈·가격 비교" in system_prompt  # description
+    assert "[5단계 공정 파이프라인 5인 조직]" in system_prompt
+    assert "1. 1단계 리서치: 제미나이  ← 나" in system_prompt
+    assert "실제 피클 비서" in system_prompt
+    assert "[내 단계 지침]" in system_prompt
     assert "한국어 존댓말" in system_prompt
     assert "[공유 지식" in system_prompt
     assert "블로그 포스팅 기본 가이드" in system_prompt  # 관련 지식 선별
     assert "정호 대표: 내일 캐시워크 정답 키워드로 블로그 초안 잡아줘" in user_prompt
-    assert "연두기획(기획·블로그 담당) 직원으로서 답장하세요" in user_prompt
+    assert "제미나이(1단계 · 리서치) 직원으로서 답장하세요" in user_prompt
 
     # 방에 직원 답장이 저장됨
     msgs = client.get(f"/api/rooms/{dm['id']}/messages", headers=ceo_headers).json()["messages"]
-    assert [m["sender_name"] for m in msgs] == ["정호 대표", "연두기획"]
+    assert [m["sender_name"] for m in msgs] == ["정호 대표", "제미나이"]
     reply = msgs[1]
     assert reply["sender_type"] == "employee"
     assert reply["sender_id"] == 1
@@ -180,7 +188,7 @@ def test_dm_auto_reply_creates_employee_message(client, api_headers, ceo_headers
         rows = conn.execute("SELECT * FROM incoming_replies").fetchall()
     assert len(rows) == 1
     assert rows[0]["from_employee_id"] == 1
-    assert rows[0]["from_name"] == "연두기획"
+    assert rows[0]["from_name"] == "제미나이"
     assert rows[0]["source_message_id"] == source_msg_id
     assert rows[0]["reply_message_id"] == reply["id"]
     assert rows[0]["queue_id"] == queue_id
@@ -195,7 +203,7 @@ def test_employee_and_system_messages_do_not_trigger_bot(
     monkeypatch.setattr(gemini_bot, "call_gemini", _fake_gemini(calls))
     feed = _feed(client, api_headers)
 
-    # 직원 1 이 직원 3 을 멘션 → 대기열은 생기지만 자동 답장 금지 (무한 루프 방지)
+    # 직원 1(제미나이) 이 직원 3(뮤즈 2) 을 멘션 → 대기열은 생기지만 자동 답장 금지 (무한 루프 방지)
     resp = client.post(
         "/api/messages",
         headers=api_headers,
@@ -203,7 +211,7 @@ def test_employee_and_system_messages_do_not_trigger_bot(
             "room_id": feed["id"],
             "sender_id": 1,
             "sender_type": "employee",
-            "content": "@연두커머스 상품 리서치 부탁드려요",
+            "content": "@뮤즈 2 상품 리서치 부탁드려요",
         },
     )
     assert resp.status_code == 201, resp.text
@@ -218,7 +226,7 @@ def test_employee_and_system_messages_do_not_trigger_bot(
         json={
             "room_id": feed["id"],
             "sender_type": "system",
-            "content": "@연두기획 공지 확인 부탁합니다",
+            "content": "@제미나이 공지 확인 부탁합니다",
         },
     )
     assert resp.status_code == 201, resp.text
@@ -228,7 +236,7 @@ def test_employee_and_system_messages_do_not_trigger_bot(
     assert [m["sender_type"] for m in msgs] == ["employee", "system"]  # 봇 답장 없음
 
 
-def test_feed_without_mention_only_planning_replies(client, api_headers, ceo_headers, enable_bot, monkeypatch):
+def test_feed_without_mention_only_gemini_replies(client, api_headers, ceo_headers, enable_bot, monkeypatch):
     calls: list = []
     monkeypatch.setattr(gemini_bot, "call_gemini", _fake_gemini(calls))
     feed = _feed(client, ceo_headers)
@@ -240,18 +248,18 @@ def test_feed_without_mention_only_planning_replies(client, api_headers, ceo_hea
     )
     assert resp.status_code == 201, resp.text
     sent = resp.json()
-    assert sorted(q["employee_id"] for q in sent["queued_for"]) == [1, 2, 3, 4]
+    assert sorted(q["employee_id"] for q in sent["queued_for"]) == [1, 2, 3, 4, 5]
     assert sent["mention_all"] is False
 
-    # 4명 중 대표 직원 연두기획 1명만 답장
+    # 5명 중 1단계 제미나이 1명만 답장
     assert len(calls) == 1
-    assert "연두기획" in calls[0]["system"]
+    assert "제미나이" in calls[0]["system"]
     msgs = client.get(f"/api/rooms/{feed['id']}/messages", headers=ceo_headers).json()["messages"]
-    assert [m["sender_name"] for m in msgs] == ["정호 대표", "연두기획"]
+    assert [m["sender_name"] for m in msgs] == ["정호 대표", "제미나이"]
     assert msgs[1]["sender_id"] == 1
 
     # 나머지 직원 대기열은 pending 유지
-    for emp_id in (2, 3, 4):
+    for emp_id in (2, 3, 4, 5):
         assert client.get(f"/api/relay/pending?employee_id={emp_id}", headers=api_headers).json()["count"] == 1
     assert client.get("/api/relay/pending?employee_id=1", headers=api_headers).json()["count"] == 0
 
@@ -264,16 +272,16 @@ def test_feed_with_mention_replies_only_mentioned(client, api_headers, ceo_heade
     resp = client.post(
         "/api/messages",
         headers=ceo_headers,
-        json={"room_id": feed["id"], "content": "@연두커머스 인기 상품 리서치 부탁해요"},
+        json={"room_id": feed["id"], "content": "@뮤즈 1 인기 상품 리서치 부탁해요"},
     )
     assert resp.status_code == 201, resp.text
-    assert [q["employee_id"] for q in resp.json()["queued_for"]] == [3]
+    assert [q["employee_id"] for q in resp.json()["queued_for"]] == [2]
     assert len(calls) == 1
-    assert "연두커머스" in calls[0]["system"]
-    assert "커머스팀" in calls[0]["system"]
+    assert "뮤즈 1" in calls[0]["system"]
+    assert "제작 파이프라인" in calls[0]["system"]
     msgs = client.get(f"/api/rooms/{feed['id']}/messages", headers=ceo_headers).json()["messages"]
-    assert [m["sender_name"] for m in msgs] == ["정호 대표", "연두커머스"]
-    assert msgs[1]["sender_id"] == 3
+    assert [m["sender_name"] for m in msgs] == ["정호 대표", "뮤즈 1"]
+    assert msgs[1]["sender_id"] == 2
 
 
 def test_feed_mention_all_replies_all_employees(client, api_headers, ceo_headers, enable_bot, monkeypatch):
@@ -289,18 +297,23 @@ def test_feed_mention_all_replies_all_employees(client, api_headers, ceo_headers
     assert resp.status_code == 201, resp.text
     sent = resp.json()
     assert sent["mention_all"] is True
-    assert sorted(q["employee_id"] for q in sent["queued_for"]) == [1, 2, 3, 4]
-    assert len(calls) == 4
+    assert sorted(q["employee_id"] for q in sent["queued_for"]) == [1, 2, 3, 4, 5]
+    # Gemini 자동 답장은 Gemini 페르소나 3명(1·2·3)만 — 실제 피클 비서(4 햇살, 5 와플)는 사칭하지 않는다
+    assert len(calls) == 3
 
     msgs = client.get(f"/api/rooms/{feed['id']}/messages", headers=ceo_headers).json()["messages"]
     replies = [m for m in msgs if m["sender_type"] == "employee"]
-    assert sorted(m["sender_id"] for m in replies) == [1, 2, 3, 4]
-    for emp_id in (1, 2, 3, 4):
+    assert sorted(m["sender_id"] for m in replies) == [1, 2, 3]
+    assert sorted(m["sender_name"] for m in replies) == ["뮤즈 1", "뮤즈 2", "제미나이"]
+    for emp_id in (1, 2, 3):
         assert client.get(f"/api/relay/pending?employee_id={emp_id}", headers=api_headers).json()["count"] == 0
+    # 실제 피클 비서(햇살·와플)의 대기열은 pending 으로 남아 직접 처리한다
+    for emp_id in (4, 5):
+        assert client.get(f"/api/relay/pending?employee_id={emp_id}", headers=api_headers).json()["count"] == 1
 
 
 def test_manager_message_in_feed_triggers_bot(client, api_headers, enable_bot, monkeypatch):
-    """햇살(총괄 매니저, sender_type=manager) 메시지에도 자동 답장한다."""
+    """햇살(총괄 매니저, sender_type=manager) 메시지에도 Gemini 직원이 답장한다."""
     calls: list = []
     monkeypatch.setattr(gemini_bot, "call_gemini", _fake_gemini(calls))
     feed = _feed(client, api_headers)
@@ -308,40 +321,98 @@ def test_manager_message_in_feed_triggers_bot(client, api_headers, enable_bot, m
     resp = client.post(
         "/api/messages",
         headers=api_headers,
-        json={"room_id": feed["id"], "content": "@뮤즈 블로그 원고 초안 진행 상황 알려줘"},
+        json={"room_id": feed["id"], "content": "@뮤즈 1 블로그 원고 초안 진행 상황 알려줘"},
     )
     assert resp.status_code == 201, resp.text
     assert resp.json()["message"]["sender_type"] == "manager"
+    assert resp.json()["message"]["sender_name"] == "햇살"
+    assert [q["employee_id"] for q in resp.json()["queued_for"]] == [2]
     assert len(calls) == 1
-    assert "뮤즈" in calls[0]["system"]
+    assert "뮤즈 1" in calls[0]["system"]
     msgs = client.get(f"/api/rooms/{feed['id']}/messages", headers=api_headers).json()["messages"]
-    assert [m["sender_name"] for m in msgs] == ["햇살", "뮤즈"]
+    assert [m["sender_name"] for m in msgs] == ["햇살", "뮤즈 1"]
+
+
+def test_manager_post_excludes_self_and_pickle_employees_are_never_impersonated(
+    client, api_headers, ceo_headers, enable_bot, monkeypatch
+):
+    calls: list = []
+    monkeypatch.setattr(gemini_bot, "call_gemini", _fake_gemini(calls))
+    feed = _feed(client, api_headers)
+
+    # 총괄 매니저(햇살) 명의 공지: 매니저 본인(직원 4)은 대기열에서 빠지고 [1,2,3,5] 에게만 적재된다
+    resp = client.post(
+        "/api/messages",
+        headers=api_headers,
+        json={"room_id": feed["id"], "content": "5인 조직 개편 완료 공지입니다."},
+    )
+    assert resp.status_code == 201, resp.text
+    sent = resp.json()
+    assert sent["message"]["sender_type"] == "manager"
+    assert sent["message"]["sender_name"] == "햇살"
+    assert sorted(q["employee_id"] for q in sent["queued_for"]) == [1, 2, 3, 5]
+    # 멘션 없는 전사 피드 → 1단계 제미나이 1명만 Gemini 답장
+    assert len(calls) == 1
+    assert "제미나이" in calls[0]["system"]
+    msgs = client.get(f"/api/rooms/{feed['id']}/messages", headers=api_headers).json()["messages"]
+    assert [m["sender_name"] for m in msgs] == ["햇살", "제미나이"]
+    assert [m for m in msgs if m["sender_id"] in (4, 5)] == []
+
+    # 실제 피클 비서(햇살·와플) 1:1 방에 대표가 메시지를 보내도 Gemini 는 대신 답하지 않는다
+    for emp_id, name in ((4, "햇살"), (5, "와플")):
+        dm = _dm(client, ceo_headers, emp_id)
+        r = client.post(
+            "/api/messages",
+            headers=ceo_headers,
+            json={"room_id": dm["id"], "content": f"{name}, 이번 공정 진행 상황 알려줘"},
+        )
+        assert r.status_code == 201, r.text
+        assert [(q["employee_id"], q["employee_name"]) for q in r.json()["queued_for"]] == [(emp_id, name)]
+        assert len(calls) == 1  # Gemini 호출 늘지 않음
+        pending = client.get(f"/api/relay/pending?employee_id={emp_id}", headers=api_headers).json()["count"]
+        assert pending >= 1
+        room_msgs = client.get(f"/api/rooms/{dm['id']}/messages", headers=ceo_headers).json()["messages"]
+        assert [m["sender_name"] for m in room_msgs] == ["정호 대표"]
+
+    # @전체 라도 Gemini 페르소나 3명만 답장 — 햇살·와플 이름의 답장은 생기지 않는다
+    resp = client.post(
+        "/api/messages",
+        headers=ceo_headers,
+        json={"room_id": feed["id"], "content": "@전체 공정별 현황 공유해 주세요"},
+    )
+    assert resp.status_code == 201, resp.text
+    assert len(calls) == 1 + 3
+    feed_msgs = client.get(f"/api/rooms/{feed['id']}/messages", headers=api_headers).json()["messages"]
+    employee_replies = [m for m in feed_msgs if m["sender_type"] == "employee"]
+    # 앞선 매니저 공지에 대한 제미나이 답장(1) + 이번 @전체에 대한 제미나이·뮤즈 1·뮤즈 2 답장
+    assert sorted(m["sender_id"] for m in employee_replies) == [1, 1, 2, 3]
+    assert all(m["sender_name"] in ("제미나이", "뮤즈 1", "뮤즈 2") for m in employee_replies)
 
 
 def test_dept_room_replies_max_two_members(client, api_headers, ceo_headers, enable_bot, monkeypatch):
     calls: list = []
     monkeypatch.setattr(gemini_bot, "call_gemini", _fake_gemini(calls))
-    dept = _dept(client, ceo_headers, "기획팀")  # 연두기획(1) + 뮤즈(4)
+    dept = _dept(client, ceo_headers, "제작 파이프라인")  # 5인 전체
 
     resp = client.post(
         "/api/messages",
         headers=ceo_headers,
-        json={"room_id": dept["id"], "content": "블로그 조회수가 왜 덜 나오는 걸까요?"},
+        json={"room_id": dept["id"], "content": "이번 주 공정별 목표 공유해 주세요."},
     )
     assert resp.status_code == 201, resp.text
-    assert sorted(q["employee_id"] for q in resp.json()["queued_for"]) == [1, 4]
-    assert len(calls) == 2
+    assert [q["employee_id"] for q in resp.json()["queued_for"]] == [1, 2, 3, 4, 5]
+    assert len(calls) == 2  # 대상 직원 중 최대 2명만
     msgs = client.get(f"/api/rooms/{dept['id']}/messages", headers=ceo_headers).json()["messages"]
-    assert sorted(m["sender_id"] for m in msgs if m["sender_type"] == "employee") == [1, 4]
+    assert [m["sender_id"] for m in msgs if m["sender_type"] == "employee"] == [1, 2]
 
-    # 기획팀에 직원을 한 명 더 추가하면 3명 대기열이지만 최대 2명까지만 답장
+    # 같은 부서에 직원을 한 명 더 추가하면 6명 대기열이지만 여전히 최대 2명까지만 답장
     created = client.post(
         "/api/employees",
         headers=api_headers,
         json={
             "name": "연두에디터",
             "role": "교정·태그 담당",
-            "department": "기획팀",
+            "department": "제작 파이프라인",
             "description": "원고 교정과 해시태그 정리를 담당합니다.",
         },
     )
@@ -354,13 +425,14 @@ def test_dept_room_replies_max_two_members(client, api_headers, ceo_headers, ena
         json={"room_id": dept["id"], "content": "다음 주 포스팅 일정 정리해 주세요."},
     )
     assert resp.status_code == 201, resp.text
-    assert sorted(q["employee_id"] for q in resp.json()["queued_for"]) == [1, 4, new_id]
+    assert [q["employee_id"] for q in resp.json()["queued_for"]] == [1, 2, 3, 4, 5, new_id]
     assert len(calls) == 2 + 2  # 두 번째 메시지에서도 2명만
     msgs = client.get(f"/api/rooms/{dept['id']}/messages", headers=ceo_headers).json()["messages"]
     replies = [m for m in msgs if m["sender_type"] == "employee"]
-    assert [m["sender_id"] for m in replies] == [1, 4, 1, 4]
-    # 3번째 직원 대기열은 pending 유지
-    assert client.get(f"/api/relay/pending?employee_id={new_id}", headers=api_headers).json()["count"] == 1
+    assert [m["sender_id"] for m in replies] == [1, 2, 1, 2]
+    # 나머지 직원 대기열은 pending 유지 (햇살·와플은 Gemini 가 절대 답하지 않는다)
+    for eid, expected in ((3, 2), (4, 2), (5, 2), (new_id, 1)):
+        assert client.get(f"/api/relay/pending?employee_id={eid}", headers=api_headers).json()["count"] == expected
 
 
 # ---------------------------------------------------------------------------
@@ -392,7 +464,7 @@ def test_timeout_error_is_swallowed(client, api_headers, ceo_headers, enable_bot
         raise TimeoutError("timed out")
 
     monkeypatch.setattr(gemini_bot, "call_gemini", timeout)
-    dm = _dm(client, ceo_headers, 3)
+    dm = _dm(client, ceo_headers, 3)  # 정호 ↔ 뮤즈 2
     resp = client.post(
         "/api/messages", headers=ceo_headers, json={"room_id": dm["id"], "content": "리서치 진행 상황 알려줘"}
     )
@@ -431,7 +503,7 @@ def test_already_replied_queue_is_not_overwritten(client, api_headers, ceo_heade
     assert results == []
     assert calls == []
     msgs = client.get(f"/api/rooms/{dm['id']}/messages", headers=ceo_headers).json()["messages"]
-    assert [m["sender_name"] for m in msgs] == ["정호 대표", "연두기획"]
+    assert [m["sender_name"] for m in msgs] == ["정호 대표", "제미나이"]
     assert msgs[1]["content"] == "네, 외부 AI 가 먼저 답장했습니다."
 
 
@@ -464,7 +536,7 @@ def test_prompt_limits_history_to_10_and_knowledge_to_5(client, api_headers, ceo
         )
         assert r.status_code == 201
 
-    # 공유 지식이 5건을 넘도록 추가 (기존 3건 + 4건 = 7건)
+    # 공유 지식이 5건을 넘도록 추가 (기존 4건 + 4건 = 8건)
     for i in range(1, 5):
         r = client.post(
             "/api/knowledge",
@@ -548,7 +620,7 @@ def test_call_gemini_request_shape_and_parsing(monkeypatch):
         return _FakeResponse(
             {
                 "candidates": [
-                    {"content": {"parts": [{"text": "안녕하세요. 연두기획입니다. 바로 정리해 드릴게요."}]}}
+                    {"content": {"parts": [{"text": "안녕하세요. 제미나이입니다. 바로 정리해 드릴게요."}]}}
                 ],
                 "modelVersion": "gemini-3.5-flash-lite",
             }
@@ -559,7 +631,7 @@ def test_call_gemini_request_shape_and_parsing(monkeypatch):
     text = gemini_bot.call_gemini(
         "시스템 지시", "사용자 메시지", model="gemini-3.5-flash-lite", api_key="secret-test-key"
     )
-    assert text == "안녕하세요. 연두기획입니다. 바로 정리해 드릴게요."
+    assert text == "안녕하세요. 제미나이입니다. 바로 정리해 드릴게요."
 
     req = captured["request"]
     assert req.full_url == (

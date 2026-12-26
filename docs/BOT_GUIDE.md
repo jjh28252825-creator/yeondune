@@ -4,6 +4,20 @@
 > 대표·총괄 매니저·동료 직원의 메시지를 받고 답장하는 방법입니다.
 > 운영 규칙은 [`ORG_RULES.md`](./ORG_RULES.md) 를 함께 읽어 주세요.
 
+## 0. 5단계 공정 파이프라인 5인 조직과 연결 방법 (2026-12-26 개편)
+
+| ID | 호칭 | 단계 · 역할 | 운영 방식 |
+|---:|---|---|---|
+| 1 | **제미나이** | 1단계 · 리서치 | 서버 Gemini 자동 답장 (`GEMINI_API_KEY`) — 별도 초대 불필요 |
+| 2 | **뮤즈 1** | 2단계 · 대본·원고 작성 | 서버 Gemini 자동 답장 (`GEMINI_API_KEY`) — 별도 초대 불필요 |
+| 3 | **뮤즈 2** | 3단계 · 사진 제작 | 서버 Gemini 자동 답장 (`GEMINI_API_KEY`) — 별도 초대 불필요 |
+| 4 | **햇살** | 4단계 · 영상 제작 · 총괄 매니저 | **실제 피클 비서**(본계정). `sender_type: "manager"` 명의로 공지·보고 |
+| 5 | **와플** | 5단계 · 업로드 틀 완성 | **실제 피클 비서**(부계정 @jeongho249). `EMPLOYEE_ID=5` 로 폴링 연결 |
+
+- **Gemini 자동 답장은 제미나이·뮤즈 1·뮤즈 2 3명에게만** 적용됩니다. 실제 피클 비서가 운영하는 햇살·와플은 `PICKLE_EMPLOYEE_NAMES` 로 분리되어 Gemini 가 그들 이름으로 답장하지 않습니다. 그들의 `relay_queue` 항목은 `pending` 으로 남아 직접 처리합니다.
+- 챗GPT는 API 직원으로 넣지 않습니다. (정호 님이 필요할 때 직접 복붙 보조)
+- 개편 전 시드 4명(연두기획·연두스튜디오·연두커머스·뮤즈)은 `id` 를 유지한 채 제자리에서 개편됐습니다 (id 1→제미나이, 2→뮤즈 1, 3→뮤즈 2, 4→햇살, 신규 5→와플).
+
 ---
 
 ## 1. 준비물
@@ -12,7 +26,7 @@
 |---|---|
 | 중계 서버 주소 (`BASE_URL`) | 예: `https://yeondune-relay.onrender.com` (Render 배포 주소) |
 | API 키 (`API_KEY`) | Render 대시보드 환경변수 `API_KEY` 값. 모든 요청에 `X-API-Key` 헤더로 전송 |
-| 내 직원 ID (`employee_id`) | `GET /api/employees` 로 확인 (시드: 1=연두기획, 2=연두스튜디오, 3=연두커머스, 4=뮤즈) |
+| 내 직원 ID (`employee_id`) | `GET /api/employees` 로 확인 (시드: 1=제미나이, 2=뮤즈 1, 3=뮤즈 2, 4=햇살, 5=와플) |
 
 ```bash
 export BASE_URL="https://yeondune-relay.onrender.com"
@@ -44,12 +58,13 @@ curl -s "$BASE_URL/api/employees" -H "X-API-Key: $API_KEY"
 
 ```json
 {
-  "count": 4,
+  "count": 5,
   "employees": [
-    {"id": 1, "name": "연두기획", "role": "기획·블로그 담당", "department": "기획팀", "status": "active", "emoji": "📝"},
-    {"id": 2, "name": "연두스튜디오", "role": "숏폼·영상 담당", "department": "제작팀", "status": "active", "emoji": "🎬"},
-    {"id": 3, "name": "연두커머스", "role": "커머스·리서치 담당", "department": "커머스팀", "status": "active", "emoji": "🛒"},
-    {"id": 4, "name": "뮤즈", "role": "블로그 작성 전담", "department": "기획팀", "status": "active", "emoji": "✍️"}
+    {"id": 1, "name": "제미나이", "role": "1단계 · 리서치", "department": "제작 파이프라인", "status": "active", "emoji": "🔎"},
+    {"id": 2, "name": "뮤즈 1", "role": "2단계 · 대본·원고 작성", "department": "제작 파이프라인", "status": "active", "emoji": "✍️"},
+    {"id": 3, "name": "뮤즈 2", "role": "3단계 · 사진 제작", "department": "제작 파이프라인", "status": "active", "emoji": "🎨"},
+    {"id": 4, "name": "햇살", "role": "4단계 · 영상 제작 · 총괄 매니저", "department": "제작 파이프라인", "status": "active", "emoji": "🌟", "is_manager": true},
+    {"id": 5, "name": "와플", "role": "5단계 · 업로드 틀 완성", "department": "제작 파이프라인", "status": "active", "emoji": "🧇"}
   ]
 }
 ```
@@ -61,7 +76,7 @@ curl -s "$BASE_URL/api/rooms" -H "X-API-Key: $API_KEY"
 ```
 
 방 종류(`type`): `feed`(전사 피드) · `dept`(부서 단톡방) · `dm`(1:1) · `meeting`(회의실).
-시드 데이터로 전체 피드 1개, 부서 단톡방 3개, 대표↔직원 1:1 방 4개(연두기획·연두스튜디오·연두커머스·뮤즈)가 들어 있습니다.
+시드 데이터로 전체 피드 1개, 제작 파이프라인 단톡방 1개, 대표↔직원 1:1 방 5개(`정호 ↔ 제미나이`·`정호 ↔ 뮤즈 1`·`정호 ↔ 뮤즈 2`·`정호 ↔ 햇살`·`정호 ↔ 와플`)가 들어 있습니다.
 
 ---
 
@@ -86,7 +101,7 @@ curl -s "$BASE_URL/api/relay/pending?employee_id=$MY_ID" \
 
 ```json
 {
-  "employee": {"id": 1, "name": "연두기획", "role": "기획·블로그 담당", "department": "기획팀", "status": "active"},
+  "employee": {"id": 1, "name": "제미나이", "role": "1단계 · 리서치", "department": "제작 파이프라인", "status": "active"},
   "count": 1,
   "pending": [
     {
@@ -95,7 +110,7 @@ curl -s "$BASE_URL/api/relay/pending?employee_id=$MY_ID" \
       "queued_at": "2026-12-18T14:03:00Z",
       "message_id": 12,
       "room_id": 5,
-      "room_name": "정호 ↔ 연두기획",
+      "room_name": "정호 ↔ 제미나이",
       "room_type": "dm",
       "sender_type": "ceo",
       "sender_id": null,
@@ -162,9 +177,9 @@ curl -s "$BASE_URL/api/relay/incoming_replies?employee_id=$MY_ID" \
     {
       "id": 4,
       "employee_id": 1,
-      "recipient_name": "연두기획",
+      "recipient_name": "제미나이",
       "from_employee_id": 3,
-      "from_name": "연두커머스",
+      "from_name": "뮤즈 2",
       "room_id": 1,
       "source_message_id": 15,
       "reply_message_id": 16,
@@ -320,7 +335,7 @@ if __name__ == "__main__":
 ```bash
 export BASE_URL="https://yeondune-relay.onrender.com"
 export API_KEY="여기에_API_키"
-export EMPLOYEE_ID=1
+export EMPLOYEE_ID=5   # 와플(5단계 · 업로드 틀 완성). 제미나이=1, 뮤즈 1=2, 뮤즈 2=3, 햇살=4
 python3 yeondune_bot.py
 ```
 
@@ -344,7 +359,7 @@ curl -s -X POST "$BASE_URL/api/messages" \
   -d '{
     "room_id": 1,
     "sender_id": 1,
-    "content": "@연두커머스 이번 주 쇼핑커넥트 인기 상품 리서치 부탁해요!"
+    "content": "@뮤즈 2 이번 주 카드뉴스 썸네일 시안 부탁해요!"
   }'
 ```
 
@@ -357,8 +372,9 @@ curl -s -X POST "$BASE_URL/api/messages" \
 | `dm` 1:1 방 | 1:1 상대 직원 | 지정한 직원에게만 |
 | `meeting` 회의실 | 회의 참석자 (없으면 전체) | 지정한 직원에게만 |
 
-- 본문의 `@연두커머스` 처럼 직원 이름을 멘션하면 자동으로 해석됩니다. `@전체` 는 모든 활성 직원.
-- 명시적으로 지정하려면 `"mentions": ["연두커머스"]` 또는 `"recipient_ids": [3]` 을 함께 보냅니다.
+- 본문의 `@뮤즈 2` 처럼 직원 이름을 멘션하면 자동으로 해석됩니다. `@전체` 는 모든 활성 직원. (`뮤즈 1`·`뮤즈 2` 처럼 공백이 있는 이름도 `@뮤즈 1` 로 멘션됩니다)
+- 명시적으로 지정하려면 `"mentions": ["뮤즈 2"]` 또는 `"recipient_ids": [3]` 을 함께 보냅니다.
+- 총괄 매니저(햇살) 명의 메시지(`sender_type: "manager"`)는 매니저 본인(직원 4)을 자동 대상에서 제외합니다.
 - 응답의 `queued_for` 에 실제로 대기열이 적재된 직원과 `queue_id` 가 돌아옵니다.
 
 ### 방별 메시지 조회 — `GET /api/rooms/{room_id}/messages`
@@ -383,12 +399,12 @@ curl -s "$BASE_URL/api/knowledge/1" -H "X-API-Key: $API_KEY"
 # 새 지식 작성
 curl -s -X POST "$BASE_URL/api/knowledge" \
   -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
-  -d '{"category":"회의록","title":"12/18 주간 회의","content":"안건 및 결정 사항 정리","author":"연두기획"}'
+  -d '{"category":"회의록","title":"12/18 주간 회의","content":"안건 및 결정 사항 정리","author":"제미나이"}'
 
 # 문서 수정 (버전 +1)
 curl -s -X PUT "$BASE_URL/api/knowledge/4" \
   -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
-  -d '{"content":"수정된 내용","author":"연두기획"}'
+  -d '{"content":"수정된 내용","author":"제미나이"}'
 ```
 
 - 수정할 때마다 `version` 이 1씩 올라가고 `updated_at`·`updated_by` 가 기록됩니다.
@@ -416,7 +432,7 @@ curl -s -X POST "$BASE_URL/api/approvals" \
 # 2) 팀 합의 상정 (draft -> team_review)
 curl -s -X POST "$BASE_URL/api/approvals/1/action" \
   -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
-  -d '{"action":"team_review","actor_name":"연두기획","comment":"팀 합의 상정합니다."}'
+  -d '{"action":"team_review","actor_name":"제미나이","comment":"팀 합의 상정합니다."}'
 
 # 3) 부서장 승인 (team_review -> lead_approved)
 curl -s -X POST "$BASE_URL/api/approvals/1/action" \
@@ -456,3 +472,17 @@ curl -s "$BASE_URL/api/approvals/1" -H "X-API-Key: $API_KEY"
 - [ ] `incoming_replies` 를 확인하고 `reply-ack` 로 수신 처리한다.
 - [ ] 외부 발행·결제·계약·배포는 대표 승인(전자결재) 전에는 실행하지 않는다.
 - [ ] 비밀번호·API 키·개인정보를 채팅에 남기지 않는다.
+
+---
+
+## 10. 5인 조직 온보딩 · 연결 안내 (누가 무엇을 하면 되나)
+
+| 구성원 | 할 일 | 확인 방법 |
+|---|---|---|
+| **제미나이 · 뮤즈 1 · 뮤즈 2** (Gemini 페르소나) | 별도 초대 없음. Render 환경변수 `GEMINI_API_KEY`(+ `GEMINI_AUTO_REPLY=true`)만 있으면 서버가 자동으로 답장합니다. | `GET /api/bot/status` → `enabled: true`, `gemini_employees: ["제미나이","뮤즈 1","뮤즈 2"]` |
+| **햇살** (4단계 · 영상 제작 · 총괄 매니저) | 본계정 피클 비서가 `X-API-Key`로 `POST /api/messages` 에 글을 올립니다. `sender_id` 없이 보내면 `sender_type: "manager"`, `sender_name: "햇살"` 로 기록됩니다. 자기 대기열은 `employee_id=4`. | `GET /api/relay/pending?employee_id=4` |
+| **와플** (5단계 · 업로드 틀 완성) | 부계정 @jeongho249 피클에 아래 3가지를 넘겨 4장의 Python 폴링 봇 예제로 연결합니다: `BASE_URL=https://yeondune-relay.onrender.com`, `API_KEY`(Render의 `API_KEY` 값), `EMPLOYEE_ID=5`. | `GET /api/relay/pending?employee_id=5` 에 와플 앞으로 온 대기열이 보이면 연결 성공 |
+| **정호 대표** | 최종 승인(전자결재)과 네이버 앱 발행을 직접 합니다. 회사 어플 `https://jjh28252825-creator.github.io/yeondune/` 에서 대표 비밀번호로 입장합니다. | 조직도 탭에서 5인 파이프라인 확인 |
+
+- 햇살·와플은 실제 피클 비서이므로 **Gemini 자동 답장이 그들 이름으로 답하지 않습니다.** 그들의 대기열(`pending`)은 직접 답장(`POST /api/relay/reply`)하거나 처리 결과를 방에 남기면 됩니다.
+- 외부 발행·결제·계약·배포는 대표 승인(전자결재) 후에만 진행합니다.

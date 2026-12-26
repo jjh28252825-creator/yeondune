@@ -96,8 +96,11 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="연두네 중계 서버",
-    description="연두네 AI 회사(대표 정호 · 총괄 매니저 햇살 · 실무 직원 AI)의 중계 API",
-    version="1.0.0",
+    description=(
+        "연두네 AI 회사(대표 정호 · 5단계 공정 파이프라인 5인 조직: "
+        "제미나이·뮤즈 1·뮤즈 2·햇살·와플)의 중계 API"
+    ),
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -259,12 +262,15 @@ def _approval_public(conn, row, include_history: bool = False) -> dict:
 
 
 def _resolve_mention_tokens(conn, content: str) -> tuple[set[int], bool]:
-    """본문의 @이름 / @전체 멘션을 해석해 (직원 ID 집합, 전체 여부) 반환."""
+    """본문의 @이름 / @전체 멘션을 해석해 (직원 ID 집합, 전체 여부) 반환.
+
+    `뮤즈 1` 처럼 공백이 들어간 직원 이름도 `@뮤즈 1` 로 멘션할 수 있도록
+    직원 이름 전체를 본문에서 직접 찾아 매칭한다.
+    """
     ids: set[int] = set()
     everyone = False
-    tokens = MENTION_PATTERN.findall(content or "")
-    if not tokens:
-        return ids, everyone
+    text = content or ""
+    tokens = MENTION_PATTERN.findall(text)
     employees = conn.execute("SELECT id, name FROM employees").fetchall()
     by_name = {e["name"]: e["id"] for e in employees}
     for token in tokens:
@@ -272,6 +278,13 @@ def _resolve_mention_tokens(conn, content: str) -> tuple[set[int], bool]:
             everyone = True
         elif token in by_name:
             ids.add(by_name[token])
+    for e in employees:
+        name = e["name"]
+        if not any(ch.isspace() for ch in name):
+            continue  # 공백 없는 이름은 위 토큰 매칭으로 이미 처리됨
+        pattern = re.compile(r"@" + re.escape(name) + r"(?![0-9A-Za-z가-힣_])")
+        if pattern.search(text):
+            ids.add(e["id"])
     return ids, everyone
 
 
@@ -283,6 +296,7 @@ def _resolve_targets(
     mention_ids: set[int],
     recipient_ids: set[int],
     mention_all: bool,
+    sender_name: str | None = None,
 ) -> list[int]:
     """메시지를 전달(대기열 적재)할 활성 직원 ID 목록 결정."""
     active_rows = conn.execute("SELECT id FROM employees WHERE status = 'active'").fetchall()
@@ -316,6 +330,12 @@ def _resolve_targets(
 
     if sender_type == "employee" and sender_id:
         targets.discard(sender_id)
+    elif sender_type == "manager" and sender_name:
+        # 총괄 매니저(햇살)는 직원 명부에도 있으므로, 매니저 본인 명의의 메시지가
+        # 자기 대기열로 되돌아오지 않게 이름이 같은 직원 행은 제외한다.
+        me = conn.execute("SELECT id FROM employees WHERE name = ?", (sender_name,)).fetchone()
+        if me is not None:
+            targets.discard(me["id"])
     return sorted(targets & active_ids)
 
 
@@ -397,8 +417,17 @@ def company_info(auth: AuthContext = Depends(require_auth)):
     return {
         "name": config.COMPANY_NAME,
         "business": config.COMPANY_BUSINESS,
-        "ceo": {"name": config.CEO_NAME, "role": "대표 (최종 의사결정 및 결재 승인)"},
-        "manager": {"name": config.MANAGER_NAME, "role": "총괄 매니저 (업무 분배 · 결과 취합 · 대외 실행 · 대표 보고)"},
+        "ceo": {
+            "name": config.CEO_NAME,
+            "role": "대표 (최종 의사결정 · 결재 승인 · 네이버 앱 발행)",
+        },
+        "manager": {
+            "name": config.MANAGER_NAME,
+            "role": (
+                "총괄 매니저 · 4단계 영상 제작 (풀HD 영상 렌더링 · 전체 진행 관리 · "
+                "유튜브/인스타/스레드/LINE 업로드 총괄)"
+            ),
+        },
         "max_employees": config.max_employees(),
         "employee_count": {"total": total, "active": active},
         "room_count": rooms,
@@ -730,7 +759,7 @@ def send_message(body: MessageCreate, background_tasks: BackgroundTasks, auth: A
         recipient_ids = set(int(x) for x in (body.recipient_ids or []))
 
         targets = _resolve_targets(
-            conn, room, sender_type, sender_id, mention_ids, recipient_ids, mention_all
+            conn, room, sender_type, sender_id, mention_ids, recipient_ids, mention_all, sender_name
         )
 
         ts = now_iso()

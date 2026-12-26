@@ -166,17 +166,92 @@ _ALL_TABLES = (
     "meta",
 )
 
-# 기본 시드 직원 (기존 1~3번은 그대로, 4번째로 뮤즈 추가)
-MUSE = {
-    "name": "뮤즈",
-    "role": "블로그 작성 전담",
-    "department": "기획팀",
-    "description": "블로그 원고 작성, SEO 키워드 배치, 제목·해시태그 다듬기를 담당합니다.",
-    "status": "active",
-    "emoji": "✍️",
-    "color": "#AB47BC",
-    "is_manager": 0,
+# ── 5단계 공정 파이프라인 5인 조직 (2026-12-26 개편) ─────────────────────────
+# 기본 시드·마이그레이션의 단일 출처. 순서 = 1~5단계 = 기본 시드 id 1~5.
+PIPELINE_DEPARTMENT = "제작 파이프라인"
+
+ORG_EMPLOYEES: tuple[dict[str, Any], ...] = (
+    {
+        "name": "제미나이",
+        "role": "1단계 · 리서치",
+        "department": PIPELINE_DEPARTMENT,
+        "description": "최신 이슈·가격 비교·맛집/직구 후보·기사 팩트체크를 수집해 다음 단계에 넘깁니다.",
+        "status": "active",
+        "emoji": "🔎",
+        "color": "#4FC3F7",
+        "is_manager": 0,
+    },
+    {
+        "name": "뮤즈 1",
+        "role": "2단계 · 대본·원고 작성",
+        "department": PIPELINE_DEPARTMENT,
+        "description": "블로그 원고, 쇼츠/클립 대본, 초반 1초 훅, 스레드 초안을 작성합니다.",
+        "status": "active",
+        "emoji": "✍️",
+        "color": "#AB47BC",
+        "is_manager": 0,
+    },
+    {
+        "name": "뮤즈 2",
+        "role": "3단계 · 사진 제작",
+        "department": PIPELINE_DEPARTMENT,
+        "description": "폰카 리얼 스냅샷·카드 이미지·썸네일·이모티콘 시안 제작을 기획하고 프롬프트를 만듭니다.",
+        "status": "active",
+        "emoji": "🎨",
+        "color": "#FFB300",
+        "is_manager": 0,
+    },
+    {
+        "name": "햇살",
+        "role": "4단계 · 영상 제작 · 총괄 매니저",
+        "department": PIPELINE_DEPARTMENT,
+        "description": "풀HD 영상 렌더링을 맡고, 전체 진행 관리와 유튜브·인스타·스레드·LINE 업로드를 총괄합니다. 실제 피클 비서가 직접 운영합니다.",
+        "status": "active",
+        "emoji": "🌟",
+        "color": "#8BC34A",
+        "is_manager": 1,
+    },
+    {
+        "name": "와플",
+        "role": "5단계 · 업로드 틀 완성",
+        "department": PIPELINE_DEPARTMENT,
+        "description": "네이버 블로그/클립용 복붙 패키지(제목·본문 배치·해시태그·지도/상품 태그 정리)를 완성합니다. 피클 부계정 @jeongho249 가 운영합니다.",
+        "status": "active",
+        "emoji": "🧇",
+        "color": "#FF7043",
+        "is_manager": 0,
+    },
+)
+
+ORG_BY_NAME: dict[str, dict[str, Any]] = {e["name"]: e for e in ORG_EMPLOYEES}
+
+# 개편 전 시드 직원 → 새 5인 조직 매핑.
+# 레거시 행의 id 를 그대로 유지한 채 제자리에서 개편해 1:1 방·메시지·대기열의 FK 를 보존한다.
+# (id 1~4 → 1~4단계, 신규 와플 → id 5)
+LEGACY_EMPLOYEE_MAP: dict[str, str] = {
+    "연두기획": "제미나이",
+    "연두스튜디오": "뮤즈 1",
+    "연두커머스": "뮤즈 2",
+    "뮤즈": "햇살",
 }
+
+# 개편 후 활성 직원이 없는 레거시 부서 단톡방 (기획팀·제작팀·커머스팀)
+LEGACY_DEPARTMENTS: tuple[str, ...] = ("기획팀", "제작팀", "커머스팀")
+
+# 5단계 공정 파이프라인 5인 조직 공유 지식 (시드·마이그레이션 공용)
+ORG_GUIDE_TITLE = "5단계 공정 파이프라인 5인 조직도"
+ORG_GUIDE_CONTENT = (
+    "| 단계 | 직원 | 담당 공정 | 운영 |\n"
+    "| 1단계 · 리서치 | 제미나이 | 최신 이슈·가격 비교·맛집/직구 후보·기사 팩트체크 수집 | Gemini 자동 답장 |\n"
+    "| 2단계 · 대본·원고 작성 | 뮤즈 1 | 블로그 원고·쇼츠/클립 대본·초반 1초 훅·스레드 초안 | Gemini 자동 답장 |\n"
+    "| 3단계 · 사진 제작 | 뮤즈 2 | 폰카 리얼 스냅샷·카드 이미지·썸네일·이모티콘 시안 기획/프롬프트 | Gemini 자동 답장 |\n"
+    "| 4단계 · 영상 제작 · 총괄 매니저 | 햇살 | 풀HD 영상 렌더링·전체 진행 관리·유튜브/인스타/스레드/LINE 업로드 총괄 | 실제 피클 비서 |\n"
+    "| 5단계 · 업로드 틀 완성 | 와플 | 네이버 블로그/클립용 복붙 패키지(제목·본문 배치·해시태그·지도/상품 태그 정리) | 실제 피클 비서 (부계정 @jeongho249) |\n"
+    "\n"
+    "- 공정 순서: 제미나이 → 뮤즈 1 → 뮤즈 2 → 햇살 → 와플. 각 직원은 자기 단계 산출물을 만들고 다음 단계로 넘깁니다.\n"
+    "- 햇살과 와플은 실제 피클 비서가 직접 운영하므로 Gemini 자동 답장이 그들 이름으로 답하지 않습니다.\n"
+    "- 최종 승인과 네이버 앱 발행은 대표(정호)가 직접 합니다."
+)
 
 # PostgreSQL 어댑터용 상수
 _PG_ID_TABLES = frozenset(
@@ -476,7 +551,8 @@ def init_db(force_reset: bool = False) -> None:
     """테이블 생성 + 최초 1회 시드 데이터 주입.
 
     - force_reset=True: 기존 데이터를 모두 지우고 새로 시드한다(테스트 전용).
-    - 이미 시드된 DB에도 뮤즈(4번)가 없으면 추가한다(기존 1~3번 ID·방 구조 유지).
+    - 신규 DB: 5단계 공정 파이프라인 5인 조직(제미나이·뮤즈 1·뮤즈 2·햇살·와플)으로 시드한다.
+    - 기존 DB: 대화 기록을 보존한 채 5인 조직으로 안전하게 개편한다(`_ensure_pipeline_org`, 멱등).
     """
     with _init_lock:
         pg = is_postgres()
@@ -505,61 +581,33 @@ def init_db(force_reset: bool = False) -> None:
             if pg:
                 # 명시적 id 로 복원된 DB 등에서도 다음 INSERT 가 PK 충돌하지 않게 시퀀스 동기화
                 _sync_pg_sequences(conn)
-            # 기존(배포 전) DB 업그레이드 경로: 뮤즈와 1:1 방만 추가, 기존 ID·방은 건드리지 않음
-            _ensure_muse_seed(conn)
+            # 기존(개편 전) DB 업그레이드 경로: 5단계 공정 파이프라인 5인 조직으로 개편 (멱등)
+            _ensure_pipeline_org(conn)
 
 
 def seed_data(conn: Any) -> None:
     ts = now_iso()
 
-    employees = [
-        (
-            "연두기획",
-            "기획·블로그 담당",
-            "기획팀",
-            "블로그 주제 발굴, 포스팅 기획, 키워드 정리와 원고 초안을 담당합니다.",
-            "active",
-            "📝",
-            "#8BC34A",
-        ),
-        (
-            "연두스튜디오",
-            "숏폼·영상 담당",
-            "제작팀",
-            "숏폼 기획·편집, 영상 스크립트, 업로드용 소재와 썸네일을 담당합니다.",
-            "active",
-            "🎬",
-            "#FFB300",
-        ),
-        (
-            "연두커머스",
-            "커머스·리서치 담당",
-            "커머스팀",
-            "상품 리서치, 쇼핑 커넥트 소재 조사, 시장 트렌드 분석을 담당합니다.",
-            "active",
-            "🛒",
-            "#4FC3F7",
-        ),
-        (
-            MUSE["name"],
-            MUSE["role"],
-            MUSE["department"],
-            MUSE["description"],
-            MUSE["status"],
-            MUSE["emoji"],
-            MUSE["color"],
-        ),
-    ]
-    for name, role, dept, desc, status, emoji, color in employees:
+    for spec in ORG_EMPLOYEES:
         conn.execute(
             """INSERT OR IGNORE INTO employees
                (name, role, department, description, status, emoji, color, is_manager, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)""",
-            (name, role, dept, desc, status, emoji, color, ts, ts),
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                spec["name"],
+                spec["role"],
+                spec["department"],
+                spec["description"],
+                spec["status"],
+                spec["emoji"],
+                spec["color"],
+                spec["is_manager"],
+                ts,
+                ts,
+            ),
         )
 
     emp_rows = conn.execute("SELECT id, name, department FROM employees ORDER BY id").fetchall()
-    emp_by_name = {r["name"]: r for r in emp_rows}
 
     # 전체 피드
     conn.execute(
@@ -568,21 +616,19 @@ def seed_data(conn: Any) -> None:
         (ts, ts),
     )
 
-    # 부서별 단톡방
-    for dept in ("기획팀", "제작팀", "커머스팀"):
-        if any(r["department"] == dept for r in emp_rows):
-            conn.execute(
-                """INSERT INTO rooms (type, name, department, topic, participant_ids, status, created_by, created_at, updated_at)
-                   VALUES ('dept', ?, ?, ? || ' 부서 단톡방', '[]', 'open', '시스템', ?, ?)""",
-                (f"{dept} 단톡방", dept, dept, ts, ts),
-            )
+    # 5단계 공정 파이프라인 부서 단톡방 (한 팀)
+    conn.execute(
+        """INSERT INTO rooms (type, name, department, topic, participant_ids, status, created_by, created_at, updated_at)
+           VALUES ('dept', ?, ?, ?, '[]', 'open', '시스템', ?, ?)""",
+        (f"{PIPELINE_DEPARTMENT} 단톡방", PIPELINE_DEPARTMENT, f"{PIPELINE_DEPARTMENT} 부서 단톡방", ts, ts),
+    )
 
-    # 대표 ↔ 직원 1:1 방
+    # 대표 ↔ 직원 1:1 방 (5명)
     for emp in emp_rows:
         conn.execute(
             """INSERT INTO rooms (type, name, employee_id, topic, participant_ids, status, created_by, created_at, updated_at)
                VALUES ('dm', ?, ?, '대표와 1:1 대화', ?, 'open', '시스템', ?, ?)""",
-            (f"정호 ↔ {emp['name']}", emp["id"], json.dumps([emp["id"]], ensure_ascii=False), ts, ts),
+            (f"{config.CEO_NAME} ↔ {emp['name']}", emp["id"], json.dumps([emp["id"]], ensure_ascii=False), ts, ts),
         )
 
     # 공유 지식 초기 문서
@@ -590,11 +636,19 @@ def seed_data(conn: Any) -> None:
         (
             "운영 원칙",
             "연두네 운영 원칙 요약",
-            "1. 대표(정호)는 최종 의사결정과 결재를 담당합니다.\n"
-            "2. 총괄 매니저(햇살)는 업무를 분배하고 결과를 취합해 대표에게 보고합니다.\n"
-            "3. 실무 직원은 대기열을 주기적으로 확인하고 반드시 답장합니다.\n"
-            "4. 외부 발행·결제·계약·배포는 대표 승인(전자결재) 후에만 진행합니다.\n"
-            "5. 규칙과 노하우는 이 공유 지식함에 버전을 올려 기록합니다.",
+            "1. 대표(정호)는 최종 의사결정·결재와 네이버 앱 발행을 담당합니다.\n"
+            "2. 연두네는 5단계 공정 파이프라인 5인 조직입니다: 1단계 리서치(제미나이) → 2단계 대본·원고 작성(뮤즈 1) "
+            "→ 3단계 사진 제작(뮤즈 2) → 4단계 영상 제작·총괄 매니저(햇살) → 5단계 업로드 틀 완성(와플).\n"
+            "3. 각 직원은 자기 단계 산출물을 만들고 다음 단계로 넘깁니다.\n"
+            "4. 실무 직원은 대기열을 주기적으로 확인하고 반드시 답장합니다.\n"
+            "5. 외부 발행·결제·계약·배포는 대표 승인(전자결재) 후에만 진행합니다.\n"
+            "6. 규칙과 노하우는 이 공유 지식함에 버전을 올려 기록합니다.",
+            "햇살 (총괄 매니저)",
+        ),
+        (
+            "운영 원칙",
+            ORG_GUIDE_TITLE,
+            ORG_GUIDE_CONTENT,
             "햇살 (총괄 매니저)",
         ),
         (
@@ -605,7 +659,7 @@ def seed_data(conn: Any) -> None:
             "- 소제목으로 3~5개 섹션 구성, 각 섹션은 300자 이상\n"
             "- 이미지/표 최소 1개, 출처 링크 표기\n"
             "- 발행 전 전자결재로 대표 승인을 받습니다.",
-            "연두기획",
+            "뮤즈 1",
         ),
         (
             "업무 가이드",
@@ -624,6 +678,9 @@ def seed_data(conn: Any) -> None:
             (category, title, content, author, ts, ts, author),
         )
 
+    # 신규 DB 는 처음부터 5인 조직이므로 개편 플래그를 바로 세워 둔다
+    conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('org_v2', '1')")
+
 
 def _sync_pg_sequences(conn: Any) -> None:
     """PostgreSQL identity 시퀀스를 현재 MAX(id) 에 맞춘다.
@@ -640,56 +697,138 @@ def _sync_pg_sequences(conn: Any) -> None:
             )
 
 
-def _ensure_muse_seed(conn: Any) -> None:
-    """이미 시드된 DB에도 뮤즈(직원)와 `정호 ↔ 뮤즈` 1:1 방이 없으면 추가한다.
+def _ensure_pipeline_org(conn: Any) -> None:
+    """5단계 공정 파이프라인 5인 조직으로의 개편·업그레이드 (멱등 — 여러 번 실행해도 안전).
 
-    - 기존 직원 1~3번과 기존 방은 그대로 둔다.
-    - 새 직원은 기존 시퀀스 다음 번호(신규 DB면 정확히 4번)로 들어간다.
-    - 기획팀 단톡방은 이미 있으므로 새로 만들지 않는다.
+    - 개편 전 시드 4명(연두기획·연두스튜디오·연두커머스·뮤즈)은 새 이름으로 **제자리 개편**한다.
+      id 를 그대로 유지하므로 1:1 방·메시지·대기열의 FK 가 깨지지 않고, 기존 대화 기록도 남는다.
+    - 5인(제미나이·뮤즈 1·뮤즈 2·햇살·와플)이 모두 있는지 보장하고, 각 직원의 1:1 방을 준비한다.
+    - 부서 단톡방은 '<제작 파이프라인> 단톡방' 하나로 정리한다. 활성 직원이 사라진 레거시 부서방은
+      메시지가 없으면 삭제하고, 기록이 있으면 종료(closed) 처리해 보존한다.
+    - 최초 개편 1회에 한해, 개편 전에 쌓인 미처리(pending) 대기열을 취소한다. (메시지 기록은 보존)
     """
-    emp = conn.execute(
-        "SELECT id, name FROM employees WHERE name = ?", (MUSE["name"],)
-    ).fetchone()
     ts = now_iso()
-    if emp is None:
+
+    # 1) 레거시 직원 → 새 5인 조직으로 제자리 개편 (id/FK 보존)
+    for legacy_name, new_name in LEGACY_EMPLOYEE_MAP.items():
+        legacy = conn.execute("SELECT id, name FROM employees WHERE name = ?", (legacy_name,)).fetchone()
+        if legacy is None:
+            continue
+        spec = ORG_BY_NAME[new_name]
+        conflict = conn.execute(
+            "SELECT id FROM employees WHERE name = ? AND id != ?", (new_name, legacy["id"])
+        ).fetchone()
+        if conflict is not None:
+            # 이미 새 이름의 직원이 따로 있으면(중간 상태) 레거시 행은 비활성화해 이력만 남긴다
+            conn.execute(
+                "UPDATE employees SET status = 'inactive', updated_at = ? "
+                "WHERE id = ? AND status != 'inactive'",
+                (ts, legacy["id"]),
+            )
+            continue
+        conn.execute(
+            """UPDATE employees
+               SET name = ?, role = ?, department = ?, description = ?, status = ?,
+                   emoji = ?, color = ?, is_manager = ?, updated_at = ?
+               WHERE id = ?""",
+            (
+                spec["name"],
+                spec["role"],
+                spec["department"],
+                spec["description"],
+                spec["status"],
+                spec["emoji"],
+                spec["color"],
+                spec["is_manager"],
+                ts,
+                legacy["id"],
+            ),
+        )
+
+    # 2) 5인 직원이 모두 있는지 보장 (신규 DB 는 seed_data 가 이미 넣었다)
+    for spec in ORG_EMPLOYEES:
+        row = conn.execute("SELECT id FROM employees WHERE name = ?", (spec["name"],)).fetchone()
+        if row is not None:
+            continue
         conn.execute(
             """INSERT OR IGNORE INTO employees
                (name, role, department, description, status, emoji, color, is_manager, created_at, updated_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
-                MUSE["name"],
-                MUSE["role"],
-                MUSE["department"],
-                MUSE["description"],
-                MUSE["status"],
-                MUSE["emoji"],
-                MUSE["color"],
-                MUSE["is_manager"],
+                spec["name"],
+                spec["role"],
+                spec["department"],
+                spec["description"],
+                spec["status"],
+                spec["emoji"],
+                spec["color"],
+                spec["is_manager"],
                 ts,
                 ts,
             ),
         )
-        emp = conn.execute(
-            "SELECT id, name FROM employees WHERE name = ?", (MUSE["name"],)
-        ).fetchone()
-    if emp is None:  # pragma: no cover - 삽입 실패 방어
-        return
 
-    dm = conn.execute(
-        "SELECT id FROM rooms WHERE type = 'dm' AND employee_id = ?", (emp["id"],)
+    # 3) 각 직원 1:1 방 준비 + 방 이름을 현재 직원 이름으로 동기화
+    for spec in ORG_EMPLOYEES:
+        emp = conn.execute("SELECT id, name FROM employees WHERE name = ?", (spec["name"],)).fetchone()
+        if emp is None:  # pragma: no cover - 삽입 실패 방어
+            continue
+        dm_name = f"{config.CEO_NAME} ↔ {emp['name']}"
+        dm = conn.execute(
+            "SELECT id, name FROM rooms WHERE type = 'dm' AND employee_id = ?", (emp["id"],)
+        ).fetchone()
+        if dm is None:
+            conn.execute(
+                """INSERT INTO rooms (type, name, employee_id, topic, participant_ids, status, created_by, created_at, updated_at)
+                   VALUES ('dm', ?, ?, '대표와 1:1 대화', ?, 'open', '시스템', ?, ?)""",
+                (dm_name, emp["id"], json.dumps([emp["id"]], ensure_ascii=False), ts, ts),
+            )
+        elif dm["name"] != dm_name:
+            conn.execute(
+                "UPDATE rooms SET name = ?, updated_at = ? WHERE id = ?", (dm_name, ts, dm["id"])
+            )
+
+    # 4) 제작 파이프라인 단톡방 보장
+    dept_room = conn.execute(
+        "SELECT id FROM rooms WHERE type = 'dept' AND department = ?", (PIPELINE_DEPARTMENT,)
     ).fetchone()
-    if dm is None:
+    if dept_room is None:
         conn.execute(
-            """INSERT INTO rooms (type, name, employee_id, topic, participant_ids, status, created_by, created_at, updated_at)
-               VALUES ('dm', ?, ?, '대표와 1:1 대화', ?, 'open', '시스템', ?, ?)""",
+            """INSERT INTO rooms (type, name, department, topic, participant_ids, status, created_by, created_at, updated_at)
+               VALUES ('dept', ?, ?, ?, '[]', 'open', '시스템', ?, ?)""",
             (
-                f"{config.CEO_NAME} ↔ {emp['name']}",
-                emp["id"],
-                json.dumps([emp["id"]], ensure_ascii=False),
+                f"{PIPELINE_DEPARTMENT} 단톡방",
+                PIPELINE_DEPARTMENT,
+                f"{PIPELINE_DEPARTMENT} 부서 단톡방",
                 ts,
                 ts,
             ),
         )
+
+    # 5) 활성 직원이 사라진 레거시 부서 단톡방 정리
+    #    메시지가 없으면 방을 삭제하고, 대화 기록이 있으면 종료(closed) 처리해 보존한다.
+    for legacy_dept in LEGACY_DEPARTMENTS:
+        legacy_rooms = conn.execute(
+            "SELECT id FROM rooms WHERE type = 'dept' AND department = ?", (legacy_dept,)
+        ).fetchall()
+        for room in legacy_rooms:
+            count = conn.execute(
+                "SELECT COUNT(*) AS c FROM messages WHERE room_id = ?", (room["id"],)
+            ).fetchone()["c"]
+            if count == 0:
+                conn.execute("DELETE FROM rooms WHERE id = ?", (room["id"],))
+            else:
+                conn.execute(
+                    "UPDATE rooms SET status = 'closed', updated_at = ? WHERE id = ? AND status != 'closed'",
+                    (ts, room["id"]),
+                )
+
+    # 6) 최초 개편 1회: 개편 전에 남아 있던 미처리(pending) 대기열은 취소한다.
+    #    (개편 후 새로 생기는 pending 은 건드리지 않는다 — 멱등)
+    migrated = conn.execute("SELECT value FROM meta WHERE key = 'org_v2'").fetchone()
+    if migrated is None:
+        conn.execute("UPDATE relay_queue SET status = 'cancelled' WHERE status = 'pending'")
+        conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('org_v2', '1')")
 
 
 def row_dict(row: Any) -> dict | None:

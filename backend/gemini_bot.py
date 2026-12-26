@@ -7,7 +7,9 @@
   응답은 즉시 반환되고, 1~3초 뒤 직원 메시지가 방에 올라온다.
 - 안전장치
   * 직원(`employee`)이 보낸 메시지에는 절대 자동 답장하지 않는다(무한 루프 방지).
-  * 전사 피드(`feed`)에서 멘션이 없으면 대표 직원 1명(`연두기획`)만 짧게 답장한다.
+  * Gemini 자동 답장은 Gemini 페르소나 3명(제미나이·뮤즈 1·뮤즈 2)에게만 한다.
+    실제 피클 비서가 운영하는 햇살·와플의 이름으로는 절대 대신 답장하지 않는다.
+  * 전사 피드(`feed`)에서 멘션이 없으면 1단계 리서치(`제미나이`) 1명만 짧게 답장한다.
   * 부서 단톡방(`dept`)·회의실(`meeting`)은 최대 2명까지만 답장한다.
   * Gemini 오류(429·타임아웃·네트워크)는 경고 로그만 남기고 queue row 를 pending 으로 유지한다.
   * API 키 값은 로그·응답·예외 메시지 어디에도 남기지 않는다.
@@ -35,7 +37,40 @@ TEMPERATURE = 0.7
 MAX_HISTORY_MESSAGES = 10
 MAX_KNOWLEDGE_DOCS = 5
 DEPT_MAX_REPLIERS = 2
-FEED_DEFAULT_REPLIER_NAME = "연두기획"
+
+# ── 5단계 공정 파이프라인 5인 조직 기준 Gemini 자동 답장 범위 ────────────────
+# Gemini 자동 답장을 맡는 AI 직원 (5단계 공정 파이프라인 1~3단계)
+GEMINI_EMPLOYEE_NAMES = ("제미나이", "뮤즈 1", "뮤즈 2")
+# 실제 피클 비서가 직접 운영하는 직원 — Gemini 가 절대 이름을 빌려 답장하지 않는다
+PICKLE_EMPLOYEE_NAMES = ("햇살", "와플")
+# 전사 피드에서 멘션이 없을 때 기본으로 답장하는 Gemini 직원 (1단계 리서치)
+FEED_DEFAULT_REPLIER_NAME = "제미나이"
+
+PIPELINE_STAGES = (
+    ("1단계 리서치", "제미나이"),
+    ("2단계 대본·원고 작성", "뮤즈 1"),
+    ("3단계 사진 제작", "뮤즈 2"),
+    ("4단계 영상 제작 · 총괄 매니저", "햇살 (실제 피클 비서)"),
+    ("5단계 업로드 틀 완성", "와플 (실제 피클 비서 · 부계정 @jeongho249)"),
+)
+
+# Gemini 페르소나 3명의 단계별 지침
+PERSONA_GUIDES: dict[str, str] = {
+    "제미나이": (
+        "너는 1단계 리서치 담당이다. 최신 이슈, 가격 비교(핀둬둬·쿠팡 제품의 개당 가격 등), "
+        "광주 맛집/직구 후보, 기사·주장의 팩트체크 근거를 조사해 표와 출처로 정리한다. "
+        "근거가 약하거나 확인이 필요하면 지어내지 않고 확인 필요라고 말한다."
+    ),
+    "뮤즈 1": (
+        "너는 2단계 대본·원고 작성 담당이다. 1단계 리서치 결과를 바탕으로 블로그 원고, "
+        "쇼츠/클립 대본, 초반 1초 훅, 스레드 초안을 쓴다. 가격은 최신 기준으로 적고, "
+        "과장 없이 짧고 바로 쓸 수 있는 문장으로 쓴다."
+    ),
+    "뮤즈 2": (
+        "너는 3단계 사진 제작 담당이다. 폰카 리얼 스냅샷, 카드 이미지, 썸네일, 이모티콘 시안의 "
+        "구도·구성 기획과 이미지 생성 프롬프트를 만든다. 사람 얼굴·번호판은 모자이크 처리 원칙을 지킨다."
+    ),
+}
 
 MAX_HISTORY_MESSAGE_CHARS = 600
 MAX_KNOWLEDGE_CHARS = 500
@@ -67,6 +102,12 @@ def is_enabled() -> bool:
     return bool(config.gemini_api_key()) and config.gemini_auto_reply()
 
 
+def is_gemini_employee(name: Any) -> bool:
+    """Gemini 자동 답장을 맡을 수 있는 직원인지. 실제 피클 비서(햇살·와플)는 절대 제외."""
+    value = str(name or "").strip()
+    return value in GEMINI_EMPLOYEE_NAMES and value not in PICKLE_EMPLOYEE_NAMES
+
+
 def get_status() -> dict[str, Any]:
     """안전한 상태 요약 (키 값은 절대 포함하지 않는다)."""
     return {
@@ -74,6 +115,9 @@ def get_status() -> dict[str, Any]:
         "model": config.gemini_model(),
         "auto_reply": config.gemini_auto_reply(),
         "api_key_configured": bool(config.gemini_api_key()),
+        "gemini_employees": list(GEMINI_EMPLOYEE_NAMES),
+        "pickle_employees": list(PICKLE_EMPLOYEE_NAMES),
+        "feed_default_replier": FEED_DEFAULT_REPLIER_NAME,
     }
 
 
@@ -111,9 +155,11 @@ def select_reply_targets(
     """이 메시지에 실제로 자동 답장할 직원 ID 목록을 고른다.
 
     - `ceo` / `manager` 가 보낸 메시지에만 답장한다. (`employee` → 무한 루프 방지로 제외)
-    - `dm` → 해당 직원 1명
-    - `dept` / `meeting` → 대상 직원 중 최대 2명
-    - `feed` → 멘션이 없으면 대표 직원(`연두기획`) 1명만, 멘션이 있으면 멘션된 직원들
+    - `dm` → 해당 직원 1명 (Gemini 페르소나일 때만)
+    - `dept` / `meeting` → 대상 직원 중 최대 2명 (Gemini 페르소나일 때만)
+    - `feed` → 멘션이 없으면 1단계 직원(`제미나이`) 1명만, 멘션이 있으면 멘션된 직원들
+    - 최종 후보는 Gemini 페르소나(제미나이·뮤즈 1·뮤즈 2)로만 추린다.
+      실제 피클 비서(햇살·와플)는 그들 대기열만 받고, Gemini 가 이름을 빌려 답장하지 않는다.
     """
     if message["sender_type"] not in ALLOWED_SENDER_TYPES:
         return []
@@ -153,7 +199,14 @@ def select_reply_targets(
     else:  # dept / meeting
         chosen = candidate_ids[:DEPT_MAX_REPLIERS]
 
-    return sorted(set(chosen))
+    # Gemini 자동 답장은 Gemini 페르소나(제미나이·뮤즈 1·뮤즈 2)에게만.
+    # 실제 피클 비서(햇살·와플)의 이름으로는 절대 대신 답장하지 않는다.
+    eligible: list[int] = []
+    for eid in sorted(set(chosen)):
+        emp = conn.execute("SELECT name FROM employees WHERE id = ?", (eid,)).fetchone()
+        if emp is not None and is_gemini_employee(emp["name"]):
+            eligible.append(eid)
+    return eligible
 
 
 # ---------------------------------------------------------------------------
@@ -219,22 +272,42 @@ def build_system_prompt(employee: Any, room: Any, knowledge_items: list[dict[str
         f"- 역할: {role}",
         f"- 부서: {department}",
         f"- 담당 업무: {description}",
-        "- 회사: 연두네 (블로그 · 쇼핑 커넥트 · 커머스)",
+        "- 회사: 연두네 (네이버 블로그·클립, 유튜브 쇼츠, 인스타 릴스·스레드, 쇼핑 커넥트, LINE·OGQ 이모티콘)",
         f"- 대표: {config.CEO_NAME} / 총괄 매니저: {config.MANAGER_NAME}",
         "",
-        "[채팅방 정보]",
-        f"- 방 이름: {room['name']}",
-        f"- 방 종류: {room_label} ({room_type})",
-        f"- 방 주제: {(room['topic'] or '').strip() or '-'}",
-        "",
-        "[답장 규칙]",
-        "1. 반드시 한국어 존댓말로 답한다.",
-        "2. 짧고 실용적으로 2~5문장 이내로 답한다.",
-        "3. 자신의 역할과 담당 업무 범위에 맞는 관점으로 답한다. 다른 직원 담당 업무는 그 직원에게 넘긴다.",
-        "4. 대화 내용과 공유 지식에 없는 사실은 지어내지 않는다. 모르면 확인이 필요하다고 말한다.",
-        "5. 외부 발행·결제·계약·배포는 대표 승인(전자결재) 후에만 진행한다는 운영 원칙을 지킨다.",
-        "6. 인사말·서명·이모지 나열 없이 답장 본문만 출력한다.",
+        "[5단계 공정 파이프라인 5인 조직]",
     ]
+    for idx, (stage, who) in enumerate(PIPELINE_STAGES, start=1):
+        marker = "  ← 나" if who.startswith(str(employee["name"]).strip()) else ""
+        lines.append(f"{idx}. {stage}: {who}{marker}")
+    lines.extend(
+        [
+            "- 공정 순서: 제미나이 → 뮤즈 1 → 뮤즈 2 → 햇살 → 와플. 나는 내 단계 산출물까지만 만들고, 다음 단계로 넘길 내용을 짧게 정리한다.",
+            f"- {'·'.join(PICKLE_EMPLOYEE_NAMES)}은(는) 실제 피클 비서가 직접 운영한다. 내가 그들 이름으로 답하거나 대신 결정하지 않는다.",
+            "- 최종 승인과 네이버 앱 발행은 대표가 직접 한다.",
+        ]
+    )
+    guide = PERSONA_GUIDES.get(str(employee["name"]).strip())
+    if guide:
+        lines.extend(["", "[내 단계 지침]", guide])
+
+    lines.extend(
+        [
+            "",
+            "[채팅방 정보]",
+            f"- 방 이름: {room['name']}",
+            f"- 방 종류: {room_label} ({room_type})",
+            f"- 방 주제: {(room['topic'] or '').strip() or '-'}",
+            "",
+            "[답장 규칙]",
+            "1. 반드시 한국어 존댓말로 답한다.",
+            "2. 짧고 실용적으로 2~5문장 이내로 답한다.",
+            "3. 자신의 역할과 담당 업무 범위에 맞는 관점으로 답한다. 다른 직원 담당 업무는 그 직원에게 넘긴다.",
+            "4. 대화 내용과 공유 지식에 없는 사실은 지어내지 않는다. 모르면 확인이 필요하다고 말한다.",
+            "5. 외부 발행·결제·계약·배포는 대표 승인(전자결재) 후에만 진행한다는 운영 원칙을 지킨다.",
+            "6. 인사말·서명·이모지 나열 없이 답장 본문만 출력한다.",
+        ]
+    )
 
     if knowledge_items:
         lines.append("")
@@ -404,6 +477,9 @@ def _collect_jobs(
         for emp_id in targets:
             emp = conn.execute("SELECT * FROM employees WHERE id = ?", (emp_id,)).fetchone()
             if emp is None or emp["status"] != "active":
+                continue
+            # 실제 피클 비서(햇살·와플)는 Gemini 가 절대 사칭하지 않는다
+            if not is_gemini_employee(emp["name"]):
                 continue
             queue_id = queue_by_emp.get(emp_id)
             if queue_id is None:

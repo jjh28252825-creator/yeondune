@@ -2,9 +2,9 @@
 
 **연두네** (블로그 · 쇼핑 커넥트 · 커머스)의 AI 회사 운영 시스템입니다.
 
-- **대표** 정호 (최종 의사결정 및 결재 승인)
-- **총괄 매니저(메인 AI)** 햇살 (업무 분배 · 결과 취합 · 대외 실행 · 대표 보고)
-- **실무 직원 AI** 연두기획(기획·블로그) · 연두스튜디오(숏폼·영상) · 연두커머스(커머스·리서치) · 뮤즈(블로그 작성 전담) — 최대 10명 이상 동적으로 추가·관리
+- **대표** 정호 (최종 의사결정 · 결재 승인 · 네이버 앱 발행)
+- **5단계 공정 파이프라인 5인 조직**: 제미나이(1단계 리서치) → 뮤즈 1(2단계 대본·원고 작성) → 뮤즈 2(3단계 사진 제작) → **햇살**(4단계 영상 제작 · 총괄 매니저) → 와플(5단계 업로드 틀 완성, 피클 부계정 @jeongho249)
+- Gemini 자동 답장은 1~3단계 Gemini 페르소나(제미나이·뮤즈 1·뮤즈 2)만 담당하고, 햇살·와플은 실제 피클 비서가 직접 운영합니다 — 최대 10명 이상 동적으로 추가·관리
 
 | 구성 | 기술 | 호스팅 |
 |---|---|---|
@@ -101,7 +101,7 @@ uvicorn main:app --reload --port 8000
 
 - 상태 확인: `http://localhost:8000/healthz` → `{"status":"ok","company":"연두네"}`
 - API 문서(Swagger): `http://localhost:8000/docs`
-- `DATABASE_URL` 이 있으면 PostgreSQL(Neon 등)에 영구 저장하고, 없으면 첫 실행 시 `backend/data/yeondune.db` SQLite 파일이 자동 생성됩니다. 어느 쪽이든 시드(직원 4명 · 방 8개 · 지식 3개)가 들어갑니다.
+- `DATABASE_URL` 이 있으면 PostgreSQL(Neon 등)에 영구 저장하고, 없으면 첫 실행 시 `backend/data/yeondune.db` SQLite 파일이 자동 생성됩니다. 어느 쪽이든 시드(직원 5명 · 방 7개 · 지식 4개)가 들어갑니다. 기존 DB 는 대화 기록을 보존한 채 5인 조직으로 자동 개편됩니다(멱등).
 - SQLite 저장 위치는 `DATA_DIR`(기본 `backend/data`) 또는 `DB_PATH`(기본 `$DATA_DIR/yeondune.db`)로 바꿀 수 있습니다.
 
 ### 2-2. 테스트 (pytest)
@@ -171,7 +171,7 @@ python3 -m http.server 5500 --directory frontend
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/healthz` | 상태 확인 (인증 불필요) → `{"status":"ok","company":"연두네"}` |
-| GET | `/api/bot/status` | Gemini 자동 답장 상태 → `{"enabled":bool,"model":str,"auto_reply":bool,"api_key_configured":bool}` (키 값 미포함) |
+| GET | `/api/bot/status` | Gemini 자동 답장 상태 → `{"enabled":bool,"model":str,"auto_reply":bool,"api_key_configured":bool,"gemini_employees":[...],"pickle_employees":[...],"feed_default_replier":str}` (키 값 미포함) |
 | POST | `/api/auth/login` | 대표 로그인 → `access_token` 발급 |
 | GET | `/api/auth/me` | 현재 인증 정보 |
 | POST | `/api/auth/logout` | 세션 토큰 무효화 |
@@ -187,7 +187,8 @@ python3 -m http.server 5500 --directory frontend
 | PATCH | `/api/employees/{id}` | 역할·부서·상태 등 수정 |
 | DELETE | `/api/employees/{id}` | 비활성(inactive) 처리 (소프트 삭제) |
 
-기본 시드: `연두기획(기획팀)` · `연두스튜디오(제작팀)` · `연두커머스(커머스팀)` · `뮤즈(기획팀, 블로그 작성 전담)`. (각 1:1 방: `정호 ↔ 직원`)
+기본 시드 (id 1~5 = 1~5단계): `제미나이(1단계 · 리서치)` · `뮤즈 1(2단계 · 대본·원고 작성)` · `뮤즈 2(3단계 · 사진 제작)` · `햇살(4단계 · 영상 제작 · 총괄 매니저)` · `와플(5단계 · 업로드 틀 완성)` — 모두 `제작 파이프라인` 부서. (각 1:1 방: `정호 ↔ 직원`)
+개편 전 시드 4명(연두기획 · 연두스튜디오 · 연두커머스 · 뮤즈)은 `id` 를 유지한 채 제자리에서 개편됩니다 (id 1→제미나이, 2→뮤즈 1, 3→뮤즈 2, 4→햇살, 신규 5→와플). 기존 메시지·전사 피드·1:1 방 기록은 보존됩니다.
 정원(`MAX_EMPLOYEES`, 기본 20명)까지 동적으로 추가할 수 있고, `0` 이면 무제한입니다. → 최대 10명 이상 확장 요구 충족.
 
 ### 5-3. 채팅방
@@ -222,7 +223,8 @@ python3 -m http.server 5500 --directory frontend
 | `dm` | 1:1 상대 직원 |
 | `meeting` | 회의 참석자 (참석자 미지정 시 전체 활성 직원) |
 
-- 본문 `@연두기획` / `@전체` 멘션 또는 `mentions: ["연두기획"]`, `recipient_ids: [1]` 로 대상을 덮어쓸 수 있습니다.
+- 본문 `@제미나이` / `@뮤즈 1` (공백 포함 이름 가능) / `@전체` 멘션 또는 `mentions: ["뮤즈 1"]`, `recipient_ids: [1]` 로 대상을 덮어쓸 수 있습니다.
+- 총괄 매니저(햇살) 명의 메시지(`sender_type=manager`)는 매니저 본인 직원 행(햇살)을 대기열 대상에서 제외합니다.
 - 답장은 해당 방에 직원 명의 메시지로 기록되고, 원 발신자에게 `incoming_replies` 행이 생성됩니다.
 - 같은 대기열에 중복 답장 시 `409`, 다른 직원 대기열에 답장 시 `403` 입니다.
 
@@ -230,9 +232,10 @@ python3 -m http.server 5500 --directory frontend
 
 - `POST /api/messages` 가 응답을 돌려준 뒤 백그라운드 태스크로 각 직원이 Gemini(`generateContent`)에게 답장을 생성해 방에 올립니다(약 1~3초).
 - 대상은 대표(`ceo`)·총괄 매니저(`manager`)가 보낸 메시지로 한정합니다. 직원(`employee`) 메시지에는 답장하지 않아 무한 루프를 막습니다.
-- 전사 피드(`feed`)에서 멘션이 없으면 `연두기획` 1명만, `@이름` 멘션이 있으면 멘션된 직원들이, `@전체` 면 활성 직원 전원이 답장합니다.
-- 부서 단톡방(`dept`)·회의실(`meeting`)은 최대 2명까지만 답장합니다. 1:1(`dm`)은 상대 직원 1명이 답장합니다.
-- 답장 생성에는 직원의 `name`·`role`·`department`·`description`, 최근 방 메시지 최대 10개, 관련 공유 지식 최대 5건이 사용됩니다.
+- **Gemini 자동 답장은 Gemini 페르소나 3명(제미나이·뮤즈 1·뮤즈 2)에게만 합니다.** 실제 피클 비서가 운영하는 햇살·와플은 절대 사칭하지 않고, 그들의 대기열은 `pending` 으로 남아 직접 처리합니다.
+- 전사 피드(`feed`)에서 멘션이 없으면 `제미나이` 1명만, `@이름` 멘션이 있으면 멘션된 Gemini 직원들이, `@전체` 면 Gemini 직원 3명이 답장합니다.
+- 부서 단톡방(`dept`)·회의실(`meeting`)은 최대 2명까지만 답장합니다. 1:1(`dm`)은 상대 직원 1명이 답장합니다(Gemini 직원일 때만).
+- 답장 생성에는 직원의 `name`·`role`·`department`·`description`, 5단계 파이프라인 단계별 지침, 최근 방 메시지 최대 10개, 관련 공유 지식 최대 5건이 사용됩니다.
 - Gemini 오류(429·503·타임아웃·네트워크) 시에는 경고 로그만 남기고 해당 `relay_queue` 행을 `pending` 으로 유지합니다.
 
 ### 5-5. 공유 지식
