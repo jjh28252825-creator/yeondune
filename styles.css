@@ -714,6 +714,20 @@ a { color: var(--green); }
 .emp-id { font-size: 11px; color: #77777c; }
 .emp-edit { font-size: 12px; padding: 5px 10px; }
 
+/* 5단계 공정 파이프라인 조직도 */
+.leadership-grid.single { grid-template-columns: 1fr; }
+.employee-card.manager { border-color: rgba(139, 195, 74, .42); }
+.manager-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(254, 229, 0, .14);
+  color: var(--yellow);
+  border: 1px solid rgba(254, 229, 0, .32);
+}
+.pipeline-flow { font-size: 11.5px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ───────────────────────── 분할 패널 (지식 / 결재) ───────────────────────── */
 
 #tab-knowledge.active, #tab-approvals.active { display: block; }
